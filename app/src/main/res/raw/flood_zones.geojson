@@ -1,0 +1,69 @@
+{
+  "type": "FeatureCollection",
+  "note": "PLACEHOLDER — replace with authoritative NBRO/DMC data before production deployment",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Ratnapura Flood Zone A",
+        "district": "Ratnapura",
+        "hazardType": "flood",
+        "source": "PLACEHOLDER"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [80.385, 6.675],
+            [80.400, 6.675],
+            [80.400, 6.690],
+            [80.385, 6.690],
+            [80.385, 6.675]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kegalle Flood Zone A",
+        "district": "Kegalle",
+        "hazardType": "flood",
+        "source": "PLACEHOLDER"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [80.340, 7.250],
+            [80.360, 7.250],
+            [80.360, 7.265],
+            [80.340, 7.265],
+            [80.340, 7.250]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kalutara Flood Zone A",
+        "district": "Kalutara",
+        "hazardType": "flood",
+        "source": "PLACEHOLDER"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [79.955, 6.580],
+            [79.975, 6.580],
+            [79.975, 6.595],
+            [79.955, 6.595],
+            [79.955, 6.580]
+          ]
+        ]
+      }
+    }
+  ]
+}

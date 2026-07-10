@@ -1,0 +1,71 @@
+<resources>
+    <string name="app_name">SafePath</string>
+
+    <!-- Phone / email verification -->
+    <string name="verify_account_title">Verify your account</string>
+    <string name="verify_phone_title">Verify your phone</string>
+    <string name="verify_phone_subtitle">We\'ll text you a one-time code to unlock Family Circle features.</string>
+    <string name="verify_email_subtitle">We\'ll email you a one-time code to unlock Family Circle features.</string>
+    <string name="verify_channel_phone">Phone</string>
+    <string name="verify_channel_email">Email</string>
+    <string name="email_hint">Email address</string>
+    <string name="try_email_instead">SMS not working? Verify with email instead</string>
+    <string name="phone_hint">Mobile number</string>
+    <string name="send_verification_code">Send verification code</string>
+    <string name="verify_otp_title">Enter verification code</string>
+    <string name="verify_otp_subtitle">Enter the 6-digit code sent to %1$s</string>
+    <string name="otp_hint">6-digit code</string>
+    <string name="verify_code">Verify</string>
+    <string name="resend_code">Resend code</string>
+    <string name="verification_success_title">You\'re verified</string>
+    <string name="verification_success_subtitle">Family Circle is now unlocked. Add trusted contacts and send I\'m Safe broadcasts.</string>
+    <string name="unlock_family_circle">Continue to SafePath</string>
+    <string name="error_invalid_phone">Enter a valid phone number (e.g. 771234567).</string>
+    <string name="error_invalid_email">Enter a valid email address.</string>
+    <string name="error_invalid_otp">Enter the 6-digit code from your SMS.</string>
+    <string name="error_invalid_email_otp">Enter the 6-digit code from your email.</string>
+    <string name="signup_check_email">Account created. Check %1$s for a confirmation link or code.</string>
+    <string name="check_email_title">Check your email</string>
+    <string name="check_email_subtitle">We sent a confirmation to %1$s.\n\n1. Open the email and tap the confirm link, OR enter a 6-digit code if you received one.\n2. Then tap “Already confirmed? Sign in”.\n\nIf no email arrives, wait for the rate limit to reset, or disable Confirm email in Supabase for testing.</string>
+    <string name="open_email_app">Open email app</string>
+    <string name="open_email_failed">Could not open email app</string>
+    <string name="already_confirmed_sign_in">Already confirmed? Sign in</string>
+    <string name="code_resent">Code resent — check your inbox</string>
+
+    <!-- Family Circle gate -->
+    <string name="family_circle_title">Family Circle</string>
+    <string name="family_circle_locked">Verify your phone or email to add trusted contacts and send I\'m Safe updates.</string>
+    <string name="family_circle_unlocked">Verified — manage contacts and send I\'m Safe updates.</string>
+    <string name="family_circle_tier_info">%1$s plan — %2$d of %3$d contacts</string>
+    <string name="family_circle_offline_cached">Verified (offline) — I\'m Safe works. Connect to manage contacts.</string>
+    <string name="verify_now">Verify now</string>
+    <string name="verify_with_phone">Verify with phone</string>
+    <string name="im_safe_button">I\'m Safe</string>
+    <string name="im_safe_sent">I\'m Safe sent to your Family Circle.</string>
+    <string name="im_safe_queued">I\'m Safe saved — will send when you\'re back online.</string>
+    <string name="trusted_contacts">Trusted contacts</string>
+    <string name="contact_name_hint">Contact name</string>
+    <string name="contact_phone_hint">Phone number</string>
+    <string name="add_contact">Add contact</string>
+    <string name="remove_contact">Remove contact</string>
+    <string name="manage_family_circle">Manage Family Circle</string>
+
+    <!-- AI Prep Assistant -->
+    <string name="personalize_pack_title">Personalize My Emergency Pack</string>
+    <string name="personalize_pack_subtitle">Online only — runs once, then works offline forever.</string>
+    <string name="household_size_hint">Household size</string>
+    <string name="has_kids">Children in household</string>
+    <string name="kids_ages_hint">Children\'s ages (e.g. 3, 7)</string>
+    <string name="has_elderly">Elderly members</string>
+    <string name="has_pets">Pets</string>
+    <string name="pet_type_hint">Pet type (e.g. dog, cat)</string>
+    <string name="medical_conditions_hint">Medical conditions or medications</string>
+    <string name="generate_my_pack">Generate my pack</string>
+    <string name="personalize_with_ai">✨ Personalize with AI (online)</string>
+    <string name="view_personalized_pack">View my personalized pack</string>
+    <string name="my_personalized_pack">My Personalized Emergency Pack</string>
+    <string name="personalized_checklist">Checklist</string>
+    <string name="personalized_tips">Tailored survival tips</string>
+    <string name="using_default_checklist">Using default checklist — AI was unavailable.</string>
+    <string name="personalize_requires_internet">Internet required to personalize. Your standard offline checklist is still available.</string>
+</resources>

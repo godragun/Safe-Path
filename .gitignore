@@ -1,0 +1,33 @@
+# Kiro/IDE specific
+.kiro/
+.vscode/
+.idea/
+.agents/
+*.iml
+
+# Android/Gradle specific
+captured_blobs/
+DerivedData/
+.gradle/
+build/
+app/build/
+local.properties
+.env
+.env.*
+
+# Secrets and Keys
+*.jks
+*.keystore
+*.p12
+*.pem
+google-services.json
+*-firebase-adminsdk-*.json
+signing-key.*
+
+# Logs
+*.log
+
+# Temp files
+current_ui.xml
+dump.xml
+skills-lock.json
