@@ -130,4 +130,10 @@
     <string name="report_sev_moderate">Moderate</string>
     <string name="report_sev_high">High</string>
     <string name="report_sev_critical">Critical</string>
+
+    <string name="home_no_active_alerts">No Active\nAlerts</string>
+    <string name="home_active_alert">Active\nAlert</string>
+    <string name="home_area_safe">Your area is currently safe.\nWe\'ll alert you if something changes.</string>
+    <string name="home_area_safe_with_shelters">Your area is currently safe.\nDark dots = safe shelters.</string>
+    <string name="home_affected_area">Affected area: %1$s</string>
 </resources>

@@ -173,18 +173,15 @@
                     android:layout_height="wrap_content"
                     android:minHeight="180dp">
 
-                    <!-- Sri Lanka silhouette — lightweight ImageView (no WebView lag) -->
-                    <ImageView
-                        android:id="@+id/ivSriLankaMap"
+                    <!-- Detailed Sri Lanka silhouette (local HTML/SVG — no network) -->
+                    <WebView
+                        android:id="@+id/wvSriLankaMap"
                         android:layout_width="120dp"
                         android:layout_height="160dp"
                         android:layout_gravity="end|center_vertical"
                         android:layout_marginEnd="12dp"
-                        android:alpha="0.28"
-                        android:contentDescription="@null"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_srilanka_map"
-                        android:tint="@color/text_primary" />
+                        android:background="@android:color/transparent"
+                        android:overScrollMode="never" />
 
                     <!-- Text — LEFT side, full height -->
                     <LinearLayout
@@ -207,8 +204,9 @@
                             android:id="@+id/tvAlertTitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="No Active&#10;Alerts"
-                            android:textColor="#FFFFFF"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="@string/home_no_active_alerts"
+                            android:textColor="@color/text_primary"
                             android:textSize="28sp"
                             android:textStyle="bold"
                             android:lineSpacingMultiplier="1.1"/>
@@ -217,8 +215,9 @@
                             android:id="@+id/tvAlertSubtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Your area is currently safe.&#10;We'll alert you if something changes."
-                            android:textColor="#9CA3AF"
+                            android:fontFamily="sans-serif"
+                            android:text="@string/home_area_safe_with_shelters"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp"
                             android:layout_marginTop="8dp"
                             android:lineSpacingMultiplier="1.3"/>

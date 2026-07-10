@@ -2,12 +2,17 @@ package com.hades.safepath.ui.home
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -33,6 +38,11 @@ class HomeFragment : Fragment() {
 
     private val viewModel: HomeViewModel by viewModels()
     private var pulseAnimator: ObjectAnimator? = null
+    private var mapReady = false
+    private var pendingMapColor: String? = null
+    private var pendingLat: Double? = null
+    private var pendingLng: Double? = null
+    private var pendingSheltersJson: String? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -46,6 +56,12 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         startPulseAnimation()
+        binding.wvSriLankaMap.post { setupSilhouetteWebView() }
+
+        viewModel.shelters.observe(viewLifecycleOwner) { shelters ->
+            pendingSheltersJson = sheltersToJson(shelters)
+            if (mapReady) pushSafePlaces(pendingSheltersJson!!)
+        }
 
         viewModel.currentAlert.observe(viewLifecycleOwner) { alert ->
             if (alert != null && alert.severity == "IMMINENT") {
@@ -161,6 +177,7 @@ class HomeFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         pulseAnimator?.resume()
+        _binding?.wvSriLankaMap?.onResume()
         lifecycleScope.launch {
             val serverVerified = viewModel.isVerifiedOnServer()
             val cachedVerified = viewModel.isFamilyCircleVerified.value == true
@@ -169,6 +186,7 @@ class HomeFragment : Fragment() {
     }
 
     override fun onPause() {
+        _binding?.wvSriLankaMap?.onPause()
         pulseAnimator?.pause()
         super.onPause()
     }
@@ -210,32 +228,92 @@ class HomeFragment : Fragment() {
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun setupSilhouetteWebView() {
+        val webView = _binding?.wvSriLankaMap ?: return
+        webView.setBackgroundColor(Color.TRANSPARENT)
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        webView.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = false
+            cacheMode = WebSettings.LOAD_NO_CACHE
+            setSupportZoom(false)
+            displayZoomControls = false
+            builtInZoomControls = false
+            mediaPlaybackRequiresUserGesture = true
+        }
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                mapReady = true
+                val color = pendingMapColor ?: "#FFFFFF"
+                pushMapColor(color, pendingLat, pendingLng)
+                pendingSheltersJson?.let { pushSafePlaces(it) }
+                    ?: viewModel.shelters.value?.let { pushSafePlaces(sheltersToJson(it)) }
+            }
+        }
+        // Cache-bust so asset updates (detailed silhouette) always load
+        webView.loadUrl("file:///android_asset/map_silhouette.html?v=4")
+    }
+
+    private fun sheltersToJson(shelters: List<com.hades.safepath.data.entity.Shelter>): String {
+        val body = shelters.joinToString(",") { s ->
+            val name = s.name.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "")
+            """{"lat":${s.lat},"lon":${s.lon},"name":"$name"}"""
+        }
+        return "[$body]"
+    }
+
+    private fun pushSafePlaces(jsonArray: String) {
+        val webView = _binding?.wvSriLankaMap ?: return
+        webView.evaluateJavascript("setSafePlaces($jsonArray);", null)
+    }
+
     private fun updateAlertCard(alert: Alert?) {
         if (alert != null) {
-            binding.tvAlertTitle.text = "Active\nAlert"
+            binding.tvAlertTitle.text = getString(R.string.home_active_alert)
             binding.tvAlertTitle.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.red_primary)
             )
-            binding.tvAlertSubtitle.text = "Affected area: ${alert.district}"
-            binding.ivSriLankaMap.imageTintList =
-                ContextCompat.getColorStateList(requireContext(), R.color.red_primary)
-            binding.ivSriLankaMap.alpha = 0.45f
+            binding.tvAlertSubtitle.text = getString(R.string.home_affected_area, alert.district)
+            val colorHex = when (alert.severity) {
+                "CRITICAL" -> "#D72B2B"
+                "HIGH" -> "#EF4444"
+                "MODERATE" -> "#F0A500"
+                else -> "#22C55E"
+            }
+            pendingMapColor = colorHex
+            pendingLat = alert.latitude
+            pendingLng = alert.longitude
+            if (mapReady) pushMapColor(colorHex, alert.latitude, alert.longitude)
         } else {
-            binding.tvAlertTitle.text = "No Active\nAlerts"
+            binding.tvAlertTitle.text = getString(R.string.home_no_active_alerts)
             binding.tvAlertTitle.setTextColor(
                 ContextCompat.getColor(requireContext(), R.color.text_primary)
             )
-            binding.tvAlertSubtitle.text =
-                "Your area is currently safe.\nWe'll alert you if something changes."
-            binding.ivSriLankaMap.imageTintList =
-                ContextCompat.getColorStateList(requireContext(), R.color.text_primary)
-            binding.ivSriLankaMap.alpha = 0.28f
+            binding.tvAlertSubtitle.text = getString(R.string.home_area_safe_with_shelters)
+            pendingMapColor = "#FFFFFF"
+            pendingLat = null
+            pendingLng = null
+            if (mapReady) pushMapColor("#FFFFFF", null, null)
         }
+    }
+
+    private fun pushMapColor(colorHex: String, lat: Double?, lng: Double?) {
+        val webView = _binding?.wvSriLankaMap ?: return
+        val latArg = lat?.toString() ?: "null"
+        val lngArg = lng?.toString() ?: "null"
+        webView.evaluateJavascript("updateColor('$colorHex', $latArg, $lngArg);", null)
     }
 
     override fun onDestroyView() {
         pulseAnimator?.cancel()
         pulseAnimator = null
+        mapReady = false
+        _binding?.wvSriLankaMap?.apply {
+            stopLoading()
+            loadUrl("about:blank")
+            destroy()
+        }
         super.onDestroyView()
         _binding = null
     }
