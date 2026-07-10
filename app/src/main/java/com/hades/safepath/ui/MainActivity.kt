@@ -7,6 +7,7 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import com.hades.safepath.R
 import com.hades.safepath.auth.PendingSignupStore
@@ -31,6 +32,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
 
+    private val tabNavOptions: NavOptions by lazy {
+        NavOptions.Builder()
+            .setLaunchSingleTop(true)
+            .setRestoreState(true)
+            .setPopUpTo(R.id.homeFragment, inclusive = false, saveState = true)
+            .setEnterAnim(android.R.anim.fade_in)
+            .setExitAnim(android.R.anim.fade_out)
+            .build()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val sharedPref = getSharedPreferences("safepath_prefs", MODE_PRIVATE)
         val isDark = sharedPref.getBoolean("dark_mode", true)
@@ -51,30 +62,10 @@ class MainActivity : AppCompatActivity() {
             .findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navController = navHostFragment.navController
 
-        binding.navHome.setOnClickListener {
-            if (navController.currentDestination?.id != R.id.homeFragment) {
-                navController.navigate(R.id.homeFragment)
-            }
-            updateNavSelection(0)
-        }
-        binding.navPack.setOnClickListener {
-            if (navController.currentDestination?.id != R.id.emergencyPackFragment) {
-                navController.navigate(R.id.emergencyPackFragment)
-            }
-            updateNavSelection(1)
-        }
-        binding.navSurvival.setOnClickListener {
-            if (navController.currentDestination?.id != R.id.survivalLibraryFragment) {
-                navController.navigate(R.id.survivalLibraryFragment)
-            }
-            updateNavSelection(2)
-        }
-        binding.navCommunity.setOnClickListener {
-            if (navController.currentDestination?.id != R.id.communityFragment) {
-                navController.navigate(R.id.communityFragment)
-            }
-            updateNavSelection(3)
-        }
+        binding.navHome.setOnClickListener { navigateTab(R.id.homeFragment, 0) }
+        binding.navPack.setOnClickListener { navigateTab(R.id.emergencyPackFragment, 1) }
+        binding.navSurvival.setOnClickListener { navigateTab(R.id.survivalLibraryFragment, 2) }
+        binding.navCommunity.setOnClickListener { navigateTab(R.id.communityFragment, 3) }
 
         navController.addOnDestinationChangedListener { _, dest, _ ->
             val hideOn = setOf(
@@ -99,9 +90,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.fabReportAlert.setOnClickListener {
-            val bottomSheet = com.hades.safepath.ui.map.ReportAlertBottomSheet()
-            bottomSheet.show(supportFragmentManager, "ReportAlertBottomSheet")
+            // Avoid stacking multiple sheets if tapped quickly
+            if (supportFragmentManager.findFragmentByTag(TAG_REPORT) != null) return@setOnClickListener
+            com.hades.safepath.ui.map.ReportAlertBottomSheet()
+                .show(supportFragmentManager, TAG_REPORT)
         }
+    }
+
+    private fun navigateTab(destinationId: Int, selected: Int) {
+        if (navController.currentDestination?.id == destinationId) {
+            updateNavSelection(selected)
+            return
+        }
+        runCatching {
+            navController.navigate(destinationId, null, tabNavOptions)
+        }
+        updateNavSelection(selected)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -141,18 +145,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateNavSelection(selected: Int) {
-        val alpha = listOf(
-            binding.navHome,
-            binding.navPack,
-            binding.navSurvival,
-            binding.navCommunity
+        val icons = listOf(
+            binding.iconHome,
+            binding.iconPack,
+            binding.iconSurvival,
+            binding.iconCommunity
         )
-        alpha.forEachIndexed { index, view ->
-            view.alpha = if (index == selected) 1.0f else 0.55f
+        val labels = listOf(
+            binding.labelHome,
+            binding.labelPack,
+            binding.labelSurvival,
+            binding.labelCommunity
+        )
+        icons.forEachIndexed { index, view ->
+            val active = index == selected
+            val color = if (active) R.color.red_primary else R.color.text_secondary
+            view.setColorFilter(getColor(color))
+            labels[index].setTextColor(getColor(color))
         }
     }
 
     private companion object {
         const val TAG = "MainActivity"
+        const val TAG_REPORT = "ReportAlertBottomSheet"
     }
 }

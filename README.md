@@ -1,19 +1,85 @@
 # SafePath
 
-SafePath is an offline-first disaster response and evacuation Android app for Sri Lanka. It works when mobile networks fail — offline maps, survival guides, and emergency checklists stay available. When online, it adds phone/email verification, Family Circle safety broadcasts, and Gemini AI pack personalization.
+Offline-first disaster response and evacuation Android app for **Sri Lanka**.  
+Core survival tools work without mobile data. When online, SafePath adds verification, Family Circle, community chat, AI help, and cloud sync.
 
-## What's included now
+**Repo:** https://github.com/godragun/SafePath
 
-| Area | What you get |
-|------|----------------|
-| **Auth** | Email/password Sign Up & Sign In, anonymous continue, phone OTP + email OTP verification |
-| **Family Circle** | Trusted contacts (tier limits), **I'm Safe** broadcasts with GPS, offline queue via WorkManager |
-| **Emergency Pack** | Disaster-specific checklists with working checkboxes + progress; **Personalize with AI** (Gemini) |
-| **Maps** | Offline OSMDroid evacuation map + Dijkstra routing to shelters |
-| **Survival** | Offline survival library and step-by-step guides |
-| **Community** | Chat when online (Supabase) |
-| **Alerts** | Report hazards from the map; home advisory banner |
-| **Settings** | Dark mode, notifications, preferences |
+---
+
+## Status — what is built and working
+
+| Area | Status | Notes |
+|------|--------|--------|
+| Auth (email / anonymous) | Working | Sign Up, Sign In, continue as guest |
+| Phone + email OTP verification | Working | Unlocks Family Circle; needs Supabase + Twilio for SMS |
+| Family Circle + I'm Safe | Working | Contacts + GPS broadcast; offline queue via WorkManager |
+| Emergency pack checklists | Working | Tap to check; progress updates; Room persistence |
+| AI pack personalization (Gemini) | Working | Online once → saved offline forever |
+| Ask SafePath AI (Q&A) | Working | Gemini answers cached in Room for offline reuse |
+| Survival library | Working | Fully offline guides from Room / assets |
+| Home dashboard | Working | Status, alerts, Family Circle, AI entry, map CTA |
+| Evacuation map | Partial | Leaflet WebView + shelters/alerts; **needs internet for map tiles** today |
+| Offline tile archives | Planned | `assets/tiles/` placeholder for OsmDroid ZIPs |
+| Community online chat | Working | Supabase realtime when online |
+| Mesh Notes (P2P) | Working | Nearby Connections + Room + cloud sync when back online |
+| Report emergency alert | Working | Polished sheet with vector icons (no emojis) |
+| Settings | Working | Dark mode and preferences |
+| UI refresh | Working | Material 3, Manrope/Outfit fonts, new nav icons |
+
+---
+
+## What's included (feature map)
+
+### Auth & verification
+- Email/password Sign Up & Sign In  
+- Anonymous continue  
+- Check-email flow after signup (confirm link / OTP)  
+- Phone SMS OTP **or** email OTP to verify account  
+- Encrypted session storage  
+- Family Circle gated on `users.verified`
+
+### Family Circle
+- Trusted contacts (free = 1, pro = 5)  
+- **I'm Safe** with GPS (or last-known / fallback)  
+- Offline: queue in Room → WorkManager flush when online  
+
+### Emergency prep
+- Disaster checklists with working checkboxes + critical progress  
+- **Personalize with AI** (household size, kids, elderly, pets, medical needs)  
+- **Ask SafePath AI** from Home — flood / landslide / pack / first-aid Q&A with offline cache  
+
+### Maps & routing
+- Evacuation map (Leaflet in WebView) with user location, shelters, alerts  
+- Dijkstra routing engine + Room-seeded shelters (on-device)  
+- Home Sri Lanka silhouette is a lightweight **ImageView** (no WebView lag)  
+- True offline basemap tiles: place OsmDroid archives under `app/src/main/assets/tiles/` (see README there)
+
+### Survival
+- Offline survival library and step-by-step guides  
+
+### Community
+- **Online Chat** — Supabase room when connected  
+- **Mesh Notes** — short hazard / need / safe / info notes  
+  - Always save to Room first  
+  - Online → also sync to Supabase (`safepath_mesh`)  
+  - Offline → Nearby Connections hop (max 5 hops, 48h TTL, UUID dedupe)  
+  - WorkManager syncs when connectivity returns  
+
+### Alerts
+- FAB → **Report an emergency alert** (types, district, severity, description, GPS)  
+- Home advisory / last-alert cards  
+- Imminent alert flow  
+
+### UI / polish
+- Material 3 dark theme, softer surfaces  
+- Manrope (body) + Outfit (headlines)  
+- Refreshed bottom nav icons + red selected state  
+- Report sheet uses professional vector icons (no emojis)  
+- Smoother tab navigation (`launchSingleTop` + fade)  
+- Hardware-accelerated UI; pulse animation pauses off-screen  
+
+---
 
 ## Screenshots
 
@@ -33,7 +99,7 @@ SafePath is an offline-first disaster response and evacuation Android app for Sr
   <img src="./output images/settings.png" alt="Settings" width="200" />
 </div>
 
-### New features
+### Newer features
 
 <div style="display: flex; flex-wrap: wrap; gap: 10px;">
   <img src="./output images/veryfi login.jpeg" alt="Phone / Email verification" width="200" />
@@ -41,78 +107,57 @@ SafePath is an offline-first disaster response and evacuation Android app for Sr
   <img src="./output images/AI constome fication in pro version.jpeg" alt="AI customization / pro personalization" width="200" />
 </div>
 
-- **Verify login** — phone SMS or email OTP to unlock Family Circle  
-- **AI pack** — Gemini generates a household-specific checklist and tips  
-- **AI customization** — personalize by household size, kids, elderly, pets, medical needs  
-
-## Features
-
-### Core (offline-first)
-
-| Feature | Description |
-|--------|-------------|
-| **Offline maps & routing** | OSMDroid evacuation maps with Dijkstra routing to the nearest shelters — works without mobile data. |
-| **Disaster selection** | Choose emergency type (flood, landslide, tsunami, etc.) to tailor guidance and routing. |
-| **Emergency pack checklist** | Pre-built offline checklists; tap items to check them off; critical progress updates live. |
-| **Survival library** | Step-by-step offline survival guides stored in Room and bundled assets. |
-| **Community chat** | Real-time chat when online (Supabase); degrades gracefully when offline. |
-| **Alert reporting** | Report hazards on the map when connectivity is available. |
-| **Settings & preferences** | Dark mode and user settings persisted locally. |
-
-### Feature 1 — Phone & email OTP verification
-
-Verify your account via **phone (SMS)** or **email** using Supabase Auth to unlock online safety features.
-
-- **Flow:** Verify screen → **Phone** or **Email** → 6-digit code → success  
-- **Phone:** SMS via Twilio (configured in Supabase)  
-- **Email fallback:** If SMS fails, use **Email** tab or **"Verify with email instead"**  
-- **Sign Up:** Creates account → check-email screen (confirm link and/or code) → continue  
-- **Gating:** Family Circle needs `users.verified = true`  
-- **Security:** E.164 phones, validated emails, `EncryptedSharedPreferences` for sessions  
-
-**Docs:** [supabase/PHONE_AUTH_SETUP.md](supabase/PHONE_AUTH_SETUP.md)
-
-### Feature 2 — Family Circle + I'm Safe
-
-- Add/remove trusted contacts (free = 1, pro = 5)  
-- **I'm Safe** from Home with optional GPS  
-- Offline: broadcasts queue in Room and flush via WorkManager when back online  
-
-### Feature 3 — Gemini AI prep assistant
-
-- Emergency Pack → **✨ Personalize with AI (online)**  
-- Inputs: household size, children, elderly, pets, medical conditions  
-- One-time generation → saved to Room → works offline forever after  
-- Fallback to default pack if the API fails  
+---
 
 ## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        UI (Fragments)                      │
-│  Home · Map · Pack · Survival · Family · Verification · AI │
-└──────────────────────────┬──────────────────────────────────┘
-                           │
-┌──────────────────────────▼──────────────────────────────────┐
-│              ViewModels + Repositories (Hilt DI)            │
-└──────┬───────────────────────────────┬──────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ UI: Home · Map · Pack · Survival · Community · Family · AI  │
+└────────────────────────────┬─────────────────────────────────┘
+                             │
+┌────────────────────────────▼─────────────────────────────────┐
+│ ViewModels + Repositories (Hilt)                             │
+└──────┬───────────────────────────────┬───────────────────────┘
        │                               │
 ┌──────▼──────┐                 ┌──────▼──────┐
-│ Room (local)│                 │  Supabase   │
-│ SafePath DB │                 │  + Gemini   │
-│ WorkManager │                 │    API      │
+│ Room DB     │                 │ Supabase    │
+│ WorkManager │                 │ Gemini API  │
+│ Nearby P2P  │                 │ Realtime    │
 └─────────────┘                 └─────────────┘
 ```
+
+### Project layout (main packages)
+
+```
+app/src/main/java/com/hades/safepath/
+├── auth/           # OTP, sessions, signup
+├── family/         # Family Circle + I'm Safe
+├── ai/             # Gemini pack + Q&A
+├── mesh/           # Mesh notes repository
+├── p2p/            # Nearby Connections manager
+├── worker/         # Safe broadcast + mesh sync workers
+├── ui/
+│   ├── home/ verification/ family/ personalize/
+│   ├── qa/         # Ask SafePath AI
+│   ├── mesh/       # Mesh Notes UI
+│   ├── chat/       # Community hub + chat
+│   └── map/        # Evacuation map + report alert
+└── di/             # Hilt modules
+supabase/           # Migrations + PHONE_AUTH_SETUP.md
+```
+
+---
 
 ## How to run
 
 ### Prerequisites
+- Android Studio, JDK 17+, device/emulator **API 26+**  
+- Supabase project (+ migrations)  
+- Optional: Twilio (SMS), Gemini API key (AI pack + Q&A)  
+- Mesh Notes: two **physical** phones with Bluetooth / Nearby permissions (emulators usually cannot test P2P)
 
-- Android Studio, JDK 17+, device/emulator API 26+  
-- Supabase project + migrations  
-- Optional: Twilio (phone SMS), Gemini API key (AI pack)  
-
-### Configure secrets (never commit real keys)
+### Secrets (never commit real keys)
 
 ```bash
 cp local.properties.example local.properties
@@ -125,7 +170,7 @@ SUPABASE_ANON_KEY=your_supabase_anon_key
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
-Or use a root `.env` with the same keys (gitignored).
+Or a root `.env` with the same keys (gitignored).
 
 ### Build
 
@@ -133,36 +178,29 @@ Or use a root `.env` with the same keys (gitignored).
 ./gradlew :app:assembleDebug
 ```
 
-## Project structure
+---
 
-```
-app/src/main/java/com/hades/safepath/
-├── auth/              # Phone + email OTP / signup session
-├── family/            # Family Circle + I'm Safe
-├── ai/                # Gemini prep assistant
-├── worker/            # Offline broadcast sync
-├── ui/
-│   ├── verification/  # Phone/email OTP screens
-│   ├── family/        # Family Circle UI
-│   └── personalize/   # AI pack UI
-└── di/                # Hilt modules
-supabase/              # Migrations + phone/email setup guide
-```
-
-## Environment variables required
+## Environment variables
 
 | Variable | Purpose |
 |----------|---------|
-| `SUPABASE_URL` | Your Supabase project URL |
+| `SUPABASE_URL` | Supabase project URL |
 | `SUPABASE_ANON_KEY` | Supabase anon/public key |
-| `GEMINI_API_KEY` | Google Gemini API key for AI packs |
-| `sdk.dir` | Local Android SDK path (`local.properties` only) |
+| `GEMINI_API_KEY` | Google Gemini for AI pack + Q&A |
+| `sdk.dir` | Android SDK path (`local.properties` only) |
+
+---
 
 ## Troubleshooting
 
-- **Email rate limit on Sign Up:** Wait ~1 hour, or turn **Confirm email** OFF under Supabase → Authentication → Providers → Email for testing.  
-- **Phone OTP fails:** Enable Phone provider + Twilio; see [PHONE_AUTH_SETUP.md](supabase/PHONE_AUTH_SETUP.md).  
-- **Checklist not updating:** Rebuild after latest pack checkbox fix; tap the row or checkbox.  
+- **Email rate limit on Sign Up:** Wait ~1 hour, or turn **Confirm email** OFF in Supabase → Authentication → Providers → Email for testing.  
+- **Phone OTP fails:** Enable Phone provider + Twilio; see [supabase/PHONE_AUTH_SETUP.md](supabase/PHONE_AUTH_SETUP.md).  
+- **AI Q&A / pack fails:** Set a valid `GEMINI_API_KEY`; answers/packs still fall back or use cache when offline.  
+- **Report alert crashed (old builds):** Fixed — invalid vector path in disaster icons; update to latest.  
+- **Map blank offline:** Current Leaflet tiles need network; bundle OsmDroid tiles under `assets/tiles/` for true offline basemaps.  
+- **Mesh Notes no peers:** Use two real devices, grant Nearby/Bluetooth/location permissions, keep Bluetooth on.  
+
+---
 
 ## License
 

@@ -1,151 +1,193 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_bottom_sheet_rounded">
+    android:background="@drawable/bg_bottom_sheet_rounded"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:paddingHorizontal="24dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="28dp">
 
-        <!-- Drag handle -->
-        <View android:layout_width="40dp" android:layout_height="4dp"
-            android:background="#3A3A3A" android:layout_gravity="center"
-            android:layout_marginBottom="20dp"/>
+        <View
+            android:layout_width="40dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginBottom="18dp"
+            android:background="@color/border" />
 
-        <!-- Title -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Report an Emergency Alert"
-            android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold"
-            android:layout_marginBottom="6dp"/>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/outfit"
+            android:text="@string/report_alert_title"
+            android:textColor="@color/text_primary"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Your GPS location will be included automatically."
-            android:textColor="#9CA3AF" android:textSize="13sp"
-            android:layout_marginBottom="20dp"/>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="@font/manrope"
+            android:text="@string/report_alert_subtitle"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
 
-        <!-- Location Status -->
-        <TextView android:id="@+id/tvLocationStatus"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="📍 Waiting for location..."
-            android:textColor="#F0A500" android:textSize="13sp"
-            android:layout_marginBottom="20dp"/>
+        <!-- Location status row -->
+        <LinearLayout
+            android:id="@+id/row_location"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_spinner_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="10dp">
 
-        <!-- Disaster Type -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="WHAT IS HAPPENING?" android:textColor="#9CA3AF"
-            android:textSize="11sp" android:letterSpacing="0.1"
-            android:layout_marginBottom="10dp"/>
+            <ImageView
+                android:id="@+id/iv_location"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_location_pin"
+                app:tint="@color/amber_light" />
+
+            <TextView
+                android:id="@+id/tvLocationStatus"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/manrope"
+                android:text="@string/report_location_waiting"
+                android:textColor="@color/amber_light"
+                android:textSize="13sp" />
+
+            <ImageButton
+                android:id="@+id/btnRetryLocation"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/report_location_retry"
+                android:src="@drawable/ic_refresh"
+                android:visibility="gone"
+                app:tint="@color/text_primary" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:fontFamily="@font/manrope"
+            android:letterSpacing="0.06"
+            android:text="@string/report_what_happening"
+            android:textAllCaps="true"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
 
         <com.google.android.material.chip.ChipGroup
             android:id="@+id/chipGroupType"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:singleSelection="true"
-            android:layout_marginBottom="20dp"/>
+            android:layout_marginTop="10dp"
+            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingVertical="8dp"
+            app:selectionRequired="true"
+            app:singleSelection="true" />
 
-        <!-- District -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="YOUR DISTRICT" android:textColor="#9CA3AF"
-            android:textSize="11sp" android:letterSpacing="0.1"
-            android:layout_marginBottom="8dp"/>
-
-        <Spinner android:id="@+id/spinnerDistrict"
-            android:layout_width="match_parent" android:layout_height="52dp"
-            android:background="@drawable/bg_spinner_dark"
-            android:layout_marginBottom="20dp"
-            android:entries="@array/sri_lanka_districts"/>
-
-        <!-- Severity -->
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="SEVERITY LEVEL" android:textColor="#9CA3AF"
-            android:textSize="11sp" android:letterSpacing="0.1"
-            android:layout_marginBottom="10dp"/>
-
-        <GridLayout
-            android:id="@+id/gridSeverity"
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:columnCount="2"
-            android:rowCount="2"
-            android:useDefaultMargins="false"
-            android:layout_marginBottom="20dp">
+            android:layout_marginTop="18dp"
+            android:fontFamily="@font/manrope"
+            android:letterSpacing="0.06"
+            android:text="@string/report_your_district"
+            android:textAllCaps="true"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
 
-            <!-- ROW 1 -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSevLow"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_columnWeight="1"
-                android:layout_margin="4dp"
-                android:text="Low"
-                android:textColor="#22C55E"
-                app:strokeColor="#22C55E"
-                app:cornerRadius="10dp"/>
+        <Spinner
+            android:id="@+id/spinnerDistrict"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_spinner_dark"
+            android:entries="@array/sri_lanka_districts"
+            android:paddingHorizontal="8dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSevModerate"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_columnWeight="1"
-                android:layout_margin="4dp"
-                android:text="Moderate"
-                android:textColor="#F0A500"
-                app:strokeColor="#F0A500"
-                app:cornerRadius="10dp"/>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:fontFamily="@font/manrope"
+            android:letterSpacing="0.06"
+            android:text="@string/report_severity"
+            android:textAllCaps="true"
+            android:textColor="@color/text_muted"
+            android:textSize="11sp" />
 
-            <!-- ROW 2 -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSevHigh"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_columnWeight="1"
-                android:layout_margin="4dp"
-                android:text="High"
-                android:textColor="#EF4444"
-                app:strokeColor="#EF4444"
-                app:cornerRadius="10dp"/>
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chipGroupSeverity"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            app:chipSpacingHorizontal="8dp"
+            app:chipSpacingVertical="8dp"
+            app:selectionRequired="true"
+            app:singleSelection="true" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnSevCritical"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_columnWeight="1"
-                android:layout_margin="4dp"
-                android:text="Critical"
-                android:textColor="#D72B2B"
-                app:strokeColor="#D72B2B"
-                app:cornerRadius="10dp"/>
-        </GridLayout>
-
-        <!-- Description -->
         <com.google.android.material.textfield.TextInputLayout
-            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-            android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:hint="Describe what you see (optional)"
-            app:boxStrokeColor="#555555" app:hintTextColor="#CCCCCC"
-            android:layout_marginBottom="24dp"
-            app:boxBackgroundColor="#222222">
+            android:id="@+id/tilDescription"
+            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:hint="@string/report_description_hint"
+            app:boxStrokeColor="@color/border"
+            app:hintTextColor="@color/text_secondary">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etDescription"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textColor="#FFFFFF" android:minLines="3" android:maxLines="5"
-                android:inputType="textMultiLine" android:maxLength="500"/>
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/manrope"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="500"
+                android:maxLines="5"
+                android:minLines="3"
+                android:textColor="@color/text_primary" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <!-- Submit -->
-        <Button android:id="@+id/btnSubmitAlert"
-            android:layout_width="match_parent" android:layout_height="60dp"
-            android:text="📡  Submit Alert Now"
-            android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold"
-            android:backgroundTint="#D72B2B" app:cornerRadius="16dp"/>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="22dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSubmitAlert"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:fontFamily="@font/manrope"
+                android:text="@string/report_submit"
+                android:textAllCaps="false"
+                android:textSize="16sp"
+                app:backgroundTint="@color/red_primary"
+                app:cornerRadius="14dp" />
+
+            <ProgressBar
+                android:id="@+id/progressSubmit"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="center"
+                android:indeterminateTint="@color/text_primary"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
-</ScrollView>
+</androidx.core.widget.NestedScrollView>

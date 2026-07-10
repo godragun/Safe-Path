@@ -173,6 +173,9 @@ dependencies {
     implementation("io.github.jan-tennert.supabase:gotrue-kt")
     implementation("io.github.jan-tennert.supabase:storage-kt")
 
+    // Nearby Connections (mesh / P2P)
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
+
     // Ktor engine (required by Supabase)
     implementation("io.ktor:ktor-client-android:2.3.7")
     implementation("io.ktor:ktor-client-core:2.3.7")

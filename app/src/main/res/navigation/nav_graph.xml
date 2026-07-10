@@ -125,7 +125,15 @@
         <action
             android:id="@+id/action_home_to_evacuationMap"
             app:destination="@id/evacuationMapFragment" />
+        <action
+            android:id="@+id/action_home_to_aiQa"
+            app:destination="@id/aiQaFragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/aiQaFragment"
+        android:name="com.hades.safepath.ui.qa.AiQaFragment"
+        android:label="@string/ai_qa_title" />
 
     <fragment
         android:id="@+id/familyCircleFragment"
@@ -203,11 +211,18 @@
         <action
             android:id="@+id/action_community_to_chatRoom"
             app:destination="@id/chatRoomFragment" />
+        <action
+            android:id="@+id/action_community_to_meshNotes"
+            app:destination="@id/meshNotesFragment" />
     </fragment>
 
     <fragment
         android:id="@+id/chatRoomFragment"
         android:name="com.hades.safepath.ui.chat.ChatRoomFragment" />
+
+    <fragment
+        android:id="@+id/meshNotesFragment"
+        android:name="com.hades.safepath.ui.mesh.MeshNotesFragment" />
 
     <fragment
         android:id="@+id/profileFragment"

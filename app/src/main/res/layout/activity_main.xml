@@ -17,16 +17,16 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- BOTTOM NAV CONTAINER -->
+    <!-- BOTTOM NAV -->
     <LinearLayout
         android:id="@+id/bottomNavContainer"
         android:layout_width="match_parent"
         android:layout_height="72dp"
-        android:layout_gravity="bottom"
         android:orientation="horizontal"
-        android:background="@color/red_primary"
+        android:background="@color/nav_bar"
         android:gravity="center_vertical"
-        android:paddingBottom="8dp"
+        android:paddingBottom="6dp"
+        android:elevation="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -44,17 +44,19 @@
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
                 android:id="@+id/iconHome"
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_nav_home"
-                android:tint="@color/text_primary"/>
+                android:tint="@color/text_secondary"/>
             <TextView
+                android:id="@+id/labelHome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Home"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp"
-                android:layout_marginTop="2dp"/>
+                android:fontFamily="@font/manrope"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:layout_marginTop="3dp"/>
         </LinearLayout>
 
         <!-- PACK -->
@@ -69,17 +71,20 @@
             android:focusable="true"
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:id="@+id/iconPack"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_nav_pack"
-                android:tint="@color/text_primary"/>
+                android:tint="@color/text_secondary"/>
             <TextView
+                android:id="@+id/labelPack"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Pack"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp"
-                android:layout_marginTop="2dp"/>
+                android:fontFamily="@font/manrope"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:layout_marginTop="3dp"/>
         </LinearLayout>
 
         <!-- CENTER SPACE FOR FAB -->
@@ -100,17 +105,20 @@
             android:focusable="true"
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:id="@+id/iconSurvival"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_nav_survival"
-                android:tint="@color/text_primary"/>
+                android:tint="@color/text_secondary"/>
             <TextView
+                android:id="@+id/labelSurvival"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Survival"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp"
-                android:layout_marginTop="2dp"/>
+                android:fontFamily="@font/manrope"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:layout_marginTop="3dp"/>
         </LinearLayout>
 
         <!-- COMMUNITY -->
@@ -125,17 +133,20 @@
             android:focusable="true"
             android:background="?attr/selectableItemBackgroundBorderless">
             <ImageView
-                android:layout_width="22dp"
-                android:layout_height="22dp"
+                android:id="@+id/iconCommunity"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
                 android:src="@drawable/ic_nav_community"
-                android:tint="@color/text_primary"/>
+                android:tint="@color/text_secondary"/>
             <TextView
+                android:id="@+id/labelCommunity"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Community"
-                android:textColor="@color/text_primary"
-                android:textSize="10sp"
-                android:layout_marginTop="2dp"/>
+                android:fontFamily="@font/manrope"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                android:layout_marginTop="3dp"/>
         </LinearLayout>
     </LinearLayout>
 

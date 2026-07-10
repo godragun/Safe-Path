@@ -7,8 +7,7 @@ import com.hades.safepath.broadcast.SafePathBroadcastReceiver
 /**
  * Determines the active communication channel available to SafePath.
  *
- * Channel priority: CELL_BROADCAST > MOBILE_DATA > NONE
- * PEER_TO_PEER is out of scope for this sprint.
+ * Channel priority: CELL_BROADCAST > MOBILE_DATA > PEER_TO_PEER > NONE
  */
 class ChannelManager(private val context: Context) {
 
@@ -24,10 +23,9 @@ class ChannelManager(private val context: Context) {
      *
      * - [Channel.CELL_BROADCAST] if a CB signal was received within the last 60 seconds.
      * - [Channel.MOBILE_DATA] if internet connectivity is currently available.
-     * - [Channel.NONE] otherwise.
+     * - [Channel.PEER_TO_PEER] when offline (mesh notes may still hop nearby).
      */
     fun getActiveChannel(): Channel {
-        // Check Cell Broadcast — active if last event was within 60 seconds
         val lastEvent = SafePathBroadcastReceiver.eventFlow.value
         if (lastEvent != null) {
             val ageMs = System.currentTimeMillis() - lastEvent.receivedAt
@@ -37,14 +35,13 @@ class ChannelManager(private val context: Context) {
             }
         }
 
-        // Check mobile data / Wi-Fi
         if (connectivityMonitor.connectivityState.value) {
             Log.d(TAG, "Active channel: MOBILE_DATA")
             return Channel.MOBILE_DATA
         }
 
-        Log.d(TAG, "Active channel: NONE")
-        return Channel.NONE
+        Log.d(TAG, "Active channel: PEER_TO_PEER")
+        return Channel.PEER_TO_PEER
     }
 
     /** Releases the [ConnectivityMonitor] callback. Call from owning component's onDestroy(). */

@@ -70,6 +70,16 @@ object AppModule {
     }
 
     @Provides
+    fun provideMeshNoteDao(database: SafePathDatabase): com.hades.safepath.data.dao.MeshNoteDao {
+        return database.meshNoteDao()
+    }
+
+    @Provides
+    fun provideAiQaCacheDao(database: SafePathDatabase): com.hades.safepath.data.dao.AiQaCacheDao {
+        return database.aiQaCacheDao()
+    }
+
+    @Provides
     fun provideSafePathPackItemDao(database: SafePathDatabase): com.hades.safepath.data.dao.PackItemDao {
         return database.packItemDao()
     }

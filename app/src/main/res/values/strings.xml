@@ -68,4 +68,66 @@
     <string name="personalized_tips">Tailored survival tips</string>
     <string name="using_default_checklist">Using default checklist — AI was unavailable.</string>
     <string name="personalize_requires_internet">Internet required to personalize. Your standard offline checklist is still available.</string>
+
+    <!-- Community hub + mesh notes -->
+    <string name="community_hub_title">Community</string>
+    <string name="community_status_online">Online — chat and mesh sync available</string>
+    <string name="community_status_offline">Offline — use Mesh Notes to share nearby</string>
+    <string name="community_online_chat">Online Chat</string>
+    <string name="community_online_chat_hint">Supabase community room when you have internet.</string>
+    <string name="community_mesh_notes">Mesh Notes</string>
+    <string name="community_mesh_notes_hint">Short hazard / need / safe notes over Bluetooth &amp; Wi‑Fi Direct. Syncs to the cloud when you reconnect.</string>
+    <string name="mesh_notes_title">Mesh Notes</string>
+    <string name="mesh_note_hint">Short note (max 280 chars)</string>
+    <string name="mesh_send">Send note</string>
+    <string name="mesh_type_info">Info</string>
+    <string name="mesh_type_hazard">Hazard</string>
+    <string name="mesh_type_need">Need</string>
+    <string name="mesh_type_safe">Safe</string>
+    <string name="mesh_banner_online">Online — notes sync to cloud</string>
+    <string name="mesh_banner_online_peers">Online · %1$d mesh peer(s) nearby</string>
+    <string name="mesh_banner_offline">Offline mesh — looking for nearby phones…</string>
+    <string name="mesh_banner_offline_peers">Offline mesh · %1$d peer(s) connected</string>
+    <string name="mesh_permission_denied">Bluetooth / Nearby permissions are required for mesh notes.</string>
+
+    <!-- AI Q&A -->
+    <string name="ai_qa_title">Ask SafePath AI</string>
+    <string name="ai_qa_subtitle">Get calm, practical disaster advice for Sri Lanka. Answers are saved so they work offline next time.</string>
+    <string name="ai_qa_home_hint">Ask flood, landslide, pack, and first-aid questions</string>
+    <string name="ai_qa_suggestions">Suggested</string>
+    <string name="ai_qa_answer">Answer</string>
+    <string name="ai_qa_history">Saved answers</string>
+    <string name="ai_qa_hint">Ask what to do…</string>
+    <string name="ai_qa_ask">Ask</string>
+    <string name="ai_qa_banner_online">Online — new answers save for offline use</string>
+    <string name="ai_qa_banner_offline">Offline — only previously saved answers work</string>
+    <string name="view_live_alert_map">View live alert map</string>
+
+    <!-- Report alert sheet -->
+    <string name="report_alert_title">Report an emergency alert</string>
+    <string name="report_alert_subtitle">Your GPS location will be included automatically.</string>
+    <string name="report_location_waiting">Waiting for location…</string>
+    <string name="report_location_getting">Getting your location…</string>
+    <string name="report_location_ready">Location ready · %1$.4f, %2$.4f</string>
+    <string name="report_location_failed">Could not get location</string>
+    <string name="report_location_retry">Retry location</string>
+    <string name="report_what_happening">What is happening?</string>
+    <string name="report_your_district">Your district</string>
+    <string name="report_severity">Severity level</string>
+    <string name="report_description_hint">Describe what you see (optional)</string>
+    <string name="report_submit">Submit alert</string>
+    <string name="report_submitting">Submitting…</string>
+    <string name="report_select_type">Select what is happening</string>
+    <string name="report_need_location">Location is required — tap retry</string>
+    <string name="report_success">Alert submitted. Stay safe.</string>
+    <string name="report_type_flood">Flood</string>
+    <string name="report_type_landslide">Landslide</string>
+    <string name="report_type_fire">Fire</string>
+    <string name="report_type_tsunami">Tsunami</string>
+    <string name="report_type_earthquake">Earthquake</string>
+    <string name="report_type_other">Other</string>
+    <string name="report_sev_low">Low</string>
+    <string name="report_sev_moderate">Moderate</string>
+    <string name="report_sev_high">High</string>
+    <string name="report_sev_critical">Critical</string>
 </resources>

@@ -2,26 +2,27 @@ package com.hades.safepath.ui.home
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AccelerateDecelerateInterpolator
+import android.widget.PopupMenu
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.hades.safepath.R
 import com.hades.safepath.data.model.Alert
 import com.hades.safepath.databinding.FragmentHomeBinding
-import dagger.hilt.android.AndroidEntryPoint
-import android.content.Context
-import android.widget.PopupMenu
-import android.widget.Toast
-import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.hades.safepath.family.ImSafeResult
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
@@ -31,9 +32,11 @@ class HomeFragment : Fragment() {
     private val binding get() = _binding!!
 
     private val viewModel: HomeViewModel by viewModels()
+    private var pulseAnimator: ObjectAnimator? = null
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -43,7 +46,6 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         startPulseAnimation()
-        setupSilhouetteWebView()
 
         viewModel.currentAlert.observe(viewLifecycleOwner) { alert ->
             if (alert != null && alert.severity == "IMMINENT") {
@@ -61,7 +63,6 @@ class HomeFragment : Fragment() {
             if (alert != null) {
                 binding.cardLastAlert.visibility = View.VISIBLE
                 binding.tvLastAlertTitle.text = "${alert.type} Warning"
-                // tvLastAlertLoc doesn't have an ID in the new layout, skipping it
             } else {
                 binding.cardLastAlert.visibility = View.GONE
             }
@@ -69,6 +70,10 @@ class HomeFragment : Fragment() {
 
         binding.btnViewMap.setOnClickListener {
             findNavController().navigate(R.id.evacuationMapFragment)
+        }
+
+        binding.cardAiQa.setOnClickListener {
+            findNavController().navigate(R.id.action_home_to_aiQa)
         }
 
         binding.btnFamilyCircleAction.setOnClickListener {
@@ -106,8 +111,8 @@ class HomeFragment : Fragment() {
             }
         }
 
-        binding.btnMenu.setOnClickListener { view ->
-            val popup = PopupMenu(requireContext(), view)
+        binding.btnMenu.setOnClickListener { anchor ->
+            val popup = PopupMenu(requireContext(), anchor)
             popup.inflate(R.menu.menu_home)
             popup.setOnMenuItemClickListener { item ->
                 when (item.itemId) {
@@ -155,11 +160,17 @@ class HomeFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        pulseAnimator?.resume()
         lifecycleScope.launch {
             val serverVerified = viewModel.isVerifiedOnServer()
             val cachedVerified = viewModel.isFamilyCircleVerified.value == true
             updateFamilyCircleCard(serverVerified, cachedVerified)
         }
+    }
+
+    override fun onPause() {
+        pulseAnimator?.pause()
+        super.onPause()
     }
 
     private fun showSignOutDialog() {
@@ -185,47 +196,46 @@ class HomeFragment : Fragment() {
     }
 
     private fun startPulseAnimation() {
-        val pulse = ObjectAnimator.ofPropertyValuesHolder(
+        pulseAnimator?.cancel()
+        pulseAnimator = ObjectAnimator.ofPropertyValuesHolder(
             binding.viewStatusDot,
-            PropertyValuesHolder.ofFloat("scaleX", 1f, 1.5f, 1f),
-            PropertyValuesHolder.ofFloat("scaleY", 1f, 1.5f, 1f),
-            PropertyValuesHolder.ofFloat("alpha", 1f, 0.4f, 1f)
+            PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.35f, 1f),
+            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.35f, 1f),
+            PropertyValuesHolder.ofFloat(View.ALPHA, 1f, 0.45f, 1f)
         ).apply {
-            duration = 2000
+            duration = 2200
             repeatCount = ObjectAnimator.INFINITE
             interpolator = AccelerateDecelerateInterpolator()
+            start()
         }
-        pulse.start()
-    }
-
-    private fun setupSilhouetteWebView() {
-        binding.wvSriLankaMap.settings.javaScriptEnabled = true
-        binding.wvSriLankaMap.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        binding.wvSriLankaMap.loadUrl("file:///android_asset/map_silhouette.html")
     }
 
     private fun updateAlertCard(alert: Alert?) {
         if (alert != null) {
             binding.tvAlertTitle.text = "Active\nAlert"
-            binding.tvAlertTitle.setTextColor(resources.getColor(R.color.red_primary, null))
+            binding.tvAlertTitle.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.red_primary)
+            )
             binding.tvAlertSubtitle.text = "Affected area: ${alert.district}"
-            
-            val colorHex = when(alert.severity) {
-                "CRITICAL" -> "#D72B2B"
-                "HIGH" -> "#EF4444"
-                "MODERATE" -> "#F0A500"
-                else -> "#22C55E"
-            }
-            binding.wvSriLankaMap.evaluateJavascript("updateColor('$colorHex', ${alert.latitude}, ${alert.longitude});", null)
+            binding.ivSriLankaMap.imageTintList =
+                ContextCompat.getColorStateList(requireContext(), R.color.red_primary)
+            binding.ivSriLankaMap.alpha = 0.45f
         } else {
             binding.tvAlertTitle.text = "No Active\nAlerts"
-            binding.tvAlertTitle.setTextColor(resources.getColor(R.color.text_primary, null))
-            binding.tvAlertSubtitle.text = "Your area is currently safe.\nWe'll alert you if something changes."
-            binding.wvSriLankaMap.evaluateJavascript("updateColor('#FFFFFF', null, null);", null)
+            binding.tvAlertTitle.setTextColor(
+                ContextCompat.getColor(requireContext(), R.color.text_primary)
+            )
+            binding.tvAlertSubtitle.text =
+                "Your area is currently safe.\nWe'll alert you if something changes."
+            binding.ivSriLankaMap.imageTintList =
+                ContextCompat.getColorStateList(requireContext(), R.color.text_primary)
+            binding.ivSriLankaMap.alpha = 0.28f
         }
     }
 
     override fun onDestroyView() {
+        pulseAnimator?.cancel()
+        pulseAnimator = null
         super.onDestroyView()
         _binding = null
     }

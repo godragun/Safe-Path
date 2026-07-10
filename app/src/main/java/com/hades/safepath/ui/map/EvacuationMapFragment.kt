@@ -126,12 +126,16 @@ class EvacuationMapFragment : Fragment() {
         binding.webViewMap.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            cacheMode = WebSettings.LOAD_NO_CACHE
+            cacheMode = WebSettings.LOAD_DEFAULT
+            setSupportZoom(true)
+            builtInZoomControls = false
+            displayZoomControls = false
             @Suppress("DEPRECATION")
             allowFileAccessFromFileURLs = true
             @Suppress("DEPRECATION")
             allowUniversalAccessFromFileURLs = true
         }
+        binding.webViewMap.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         // Register the JavaScript ↔ Android bridge
         binding.webViewMap.addJavascriptInterface(MapBridge(), "SafePathBridge")

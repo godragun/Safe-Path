@@ -5,8 +5,6 @@ package com.hades.safepath.network
  *
  * Priority order (highest to lowest):
  *   CELL_BROADCAST → MOBILE_DATA → PEER_TO_PEER → NONE
- *
- * PEER_TO_PEER is declared for future use — not implemented in this sprint.
  */
 enum class Channel {
     /** Cell Broadcast signal received within the last 60 seconds. */
@@ -15,10 +13,7 @@ enum class Channel {
     /** Internet connectivity available via mobile data or Wi-Fi. */
     MOBILE_DATA,
 
-    /**
-     * Bluetooth / Wi-Fi Direct peer-to-peer fallback.
-     * Out of scope for this sprint — [ChannelManager] returns [NONE] instead.
-     */
+    /** Bluetooth / Wi-Fi Direct mesh notes via Nearby Connections. */
     PEER_TO_PEER,
 
     /** No connectivity channel available. App operates fully offline. */
