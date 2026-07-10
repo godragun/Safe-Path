@@ -2,20 +2,10 @@
 
 SafePath supports **phone (SMS)** and **email** verification via Supabase Auth. If SMS fails, users can verify with email instead (no Twilio required for email).
 
-## Current status check
-
-Your project API currently returns:
-
-```json
-{"error_code":"phone_provider_disabled","msg":"Unsupported phone provider"}
-```
-
-This means **Phone auth is turned off** in Supabase. The Android app code is correct; you must enable SMS on the server.
-
 ## Step 1 — Enable Phone provider in Supabase
 
 1. Open [Supabase Dashboard](https://supabase.com/dashboard)
-2. Select your project (`mmqxtmtqakwkuleucnif`)
+2. Select your project
 3. Go to **Authentication** → **Providers** → **Phone**
 4. Toggle **Enable Phone provider** ON
 5. Save
@@ -49,7 +39,7 @@ Save changes.
 
 ### Twilio trial notes
 
-- Trial accounts can only SMS **verified recipient numbers**. In Twilio Console → **Phone Numbers** → **Verified Caller IDs**, add `+94774764048` (your test number).
+- Trial accounts can only SMS **verified recipient numbers**. Add your test number under Twilio → **Phone Numbers** → **Verified Caller IDs**.
 - Trial messages are prefixed with *"Sent from your Twilio trial account"*.
 - For production in Sri Lanka, upgrade Twilio and ensure your sender supports international SMS to `+94`.
 
@@ -71,14 +61,14 @@ supabase/migrations/20260709130000_family_circle.sql
 
 ## Step 5 — Test from terminal
 
-Replace with your anon key and phone number:
+Replace with your project URL, anon key, and phone number:
 
 ```bash
-curl -X POST "https://mmqxtmtqakwkuleucnif.supabase.co/auth/v1/otp" \
+curl -X POST "https://YOUR_PROJECT.supabase.co/auth/v1/otp" \
   -H "apikey: YOUR_ANON_KEY" \
   -H "Authorization: Bearer YOUR_ANON_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"phone":"+94774764048"}'
+  -d '{"phone":"+94XXXXXXXXX"}'
 ```
 
 **Success:** HTTP `200` with `{}` — SMS should arrive within seconds.
@@ -105,20 +95,18 @@ If Sign Up shows **"email rate limit"** / fails to create account:
 
 Supabase free projects only allow a few auth emails per hour.
 
-**Quick fix for testing (recommended now):**
+**Quick fix for testing:**
 1. Supabase Dashboard → **Authentication** → **Providers** → **Email**
 2. Turn **Confirm email** **OFF**
 3. Save
-4. Rebuild/retry Sign Up — account is created immediately with no email needed
+4. Retry Sign Up — account is created immediately with no email needed
 
-**Or:** wait ~1 hour and try again (do not spam Create Account — each attempt uses the limit).
-
-SafePath no longer sends a second OTP email after signup (that was doubling the rate-limit hits).
+**Or:** wait ~1 hour and try again (do not spam Create Account).
 
 ## Email OTP (fallback + signup confirmation)
 
 1. Supabase Dashboard → **Authentication** → **Providers** → **Email** → enable
-2. Under Email provider, you can leave **Confirm email** ON — SafePath will send a 6-digit OTP after Sign Up
+2. Under Email provider, you can leave **Confirm email** ON — SafePath will guide the user after Sign Up
 3. **Authentication** → **Email Templates** → open **Magic Link** (and Confirm signup if present) and set the body to include the code:
 
 ```html
@@ -127,13 +115,21 @@ SafePath no longer sends a second OTP email after signup (that was doubling the 
 <p>Enter this 6-digit code in the app. It expires in 1 hour.</p>
 ```
 
-Do **not** rely only on `{{ .ConfirmationURL }}` — the app expects a typed OTP code.
+Do **not** rely only on `{{ .ConfirmationURL }}` — the app can also verify a typed OTP code.
 
-4. Flows that use email OTP:
-   - **Sign Up** → app creates account → sends OTP → enter code → home
+4. Flows that use email:
+   - **Sign Up** → check email / confirm → continue
    - **Verify account → Email tab** → send code → enter code → Family Circle unlocked
 
 5. Use a real email inbox (Gmail, etc.). Addresses like `test@example.com` are rejected by Supabase.
+
+## Deep link (optional)
+
+For magic links to open the app directly, add this Redirect URL in Supabase → Authentication → URL Configuration:
+
+```
+com.hades.safepath://login-callback
+```
 
 ## Local development (optional)
 
@@ -144,7 +140,7 @@ For offline Supabase CLI testing without real SMS, use `test_otp` in `config.tom
 enable_signup = true
 
 [auth.sms.test_otp]
-94774764048 = "123456"
+94770000000 = "123456"
 
 [auth.sms.twilio]
 enabled = true
