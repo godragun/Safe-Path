@@ -1,6 +1,7 @@
 package com.hades.safepath.ui.chat
 
 import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.viewModelScope
@@ -14,26 +15,39 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ChatViewModel @Inject constructor(
-    private val chatRepository: ChatRepository
+    private val chatRepository: ChatRepository,
+    private val supabaseClient: SupabaseClient
 ) : ViewModel() {
 
     val currentUserId: String?
-        get() = com.hades.safepath.data.remote.SupabaseClient.client.auth.currentSessionOrNull()?.user?.id
+        get() = supabaseClient.auth.currentSessionOrNull()?.user?.id
+            ?: supabaseClient.auth.currentUserOrNull()?.id
 
     fun observeMessages(roomId: String): LiveData<List<ChatMessage>> {
         return chatRepository.observeMessages(roomId).asLiveData()
     }
 
-    fun sendMessage(roomId: String, message: String, senderName: String, isAnonymous: Boolean, imageUrl: String? = null): LiveData<Result<Unit>> {
-        val result = androidx.lifecycle.MutableLiveData<Result<Unit>>()
+    fun sendMessage(
+        roomId: String,
+        message: String,
+        senderName: String,
+        isAnonymous: Boolean,
+        imageUrl: String? = null
+    ): LiveData<Result<Unit>> {
+        val result = MutableLiveData<Result<Unit>>()
         viewModelScope.launch {
             result.value = chatRepository.sendMessage(roomId, message, senderName, isAnonymous, imageUrl)
         }
         return result
     }
 
-    fun sendImageMessage(roomId: String, imageBytes: ByteArray, senderName: String, isAnonymous: Boolean): LiveData<Result<Unit>> {
-        val result = androidx.lifecycle.MutableLiveData<Result<Unit>>()
+    fun sendImageMessage(
+        roomId: String,
+        imageBytes: ByteArray,
+        senderName: String,
+        isAnonymous: Boolean
+    ): LiveData<Result<Unit>> {
+        val result = MutableLiveData<Result<Unit>>()
         viewModelScope.launch {
             val uploadResult = chatRepository.uploadImage(imageBytes)
             uploadResult.onSuccess { url ->

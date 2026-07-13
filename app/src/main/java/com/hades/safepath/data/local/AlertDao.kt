@@ -15,6 +15,9 @@ interface AlertDao {
     @Query("SELECT * FROM alerts ORDER BY createdAt DESC LIMIT 1")
     fun getLastAlert(): Flow<Alert?>
 
+    @Query("SELECT * FROM alerts WHERE isActive = 1 ORDER BY createdAt DESC LIMIT 50")
+    suspend fun getActiveAlertsList(): List<Alert>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAlert(alert: Alert)
 }

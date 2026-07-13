@@ -9,6 +9,7 @@ import com.hades.safepath.auth.PendingSignupStore
 import com.hades.safepath.auth.SessionSecureStorage
 import com.hades.safepath.auth.VerificationDestination
 import com.hades.safepath.auth.VerificationService
+import com.hades.safepath.data.remote.SupabaseConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.gotrue.auth
@@ -60,6 +61,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
+                ensureSupabaseConfigured()
                 val normalized = EmailNormalizer.normalize(email)
                     ?: throw IllegalArgumentException("Enter a valid email address.")
 
@@ -84,6 +86,7 @@ class AuthViewModel @Inject constructor(
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
+                ensureSupabaseConfigured()
                 val normalized = EmailNormalizer.normalize(email)
                     ?: throw IllegalArgumentException("Enter a valid email address.")
                 if (name.isBlank()) throw IllegalArgumentException("Name is required.")
@@ -232,10 +235,19 @@ class AuthViewModel @Inject constructor(
         }.onFailure { Log.e(TAG, "profile upsert failed", it) }
     }
 
+    private fun ensureSupabaseConfigured() {
+        if (!SupabaseConfig.isConfigured()) {
+            throw IllegalStateException(
+                "Supabase is not configured. Replace example.supabase.co / placeholder in local.properties with your real project URL and anon key, then rebuild."
+            )
+        }
+    }
+
     private fun mapAuthError(e: Exception, isSignUp: Boolean): String {
         val msg = e.message.orEmpty()
         val lower = msg.lowercase()
         return when {
+            lower.contains("supabase is not configured") -> msg
             lower.contains("over_email_send_rate_limit") ||
                 lower.contains("email rate limit") ||
                 lower.contains("rate limit") ->
@@ -254,7 +266,8 @@ class AuthViewModel @Inject constructor(
             lower.contains("password") && lower.contains("weak") ->
                 "Password is too weak. Use at least 8 characters."
             lower.contains("network") ||
-                lower.contains("unable to resolve host") ->
+                lower.contains("unable to resolve host") ||
+                lower.contains("failed to connect") ->
                 "No internet connection. Check your network and try again."
             msg.contains("Enter a valid") || msg.contains("required") || msg.contains("at least") ->
                 msg

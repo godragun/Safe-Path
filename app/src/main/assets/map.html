@@ -138,8 +138,8 @@
         if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
     };
 
-    // ── clear all ───────────────────────────────────────────────────────────
-    window.clearAllMarkers = function() {
+    // ── clear hazard markers only (keep user blue dot) ─────────────────────
+    window.clearHazardMarkers = function() {
         alertMarkers.forEach(function(m)  { map.removeLayer(m); });
         shelterMarkers.forEach(function(m) { map.removeLayer(m); });
         alertMarkers  = [];
@@ -148,22 +148,29 @@
         document.getElementById('routePanel').style.display = 'none';
     };
 
+    // Back-compat
+    window.clearAllMarkers = window.clearHazardMarkers;
+
     // ── fit alerts ──────────────────────────────────────────────────────────
     window.fitAlerts = function() {
-        if (alertMarkers.length > 0) {
-            var group = new L.featureGroup(alertMarkers);
-            map.fitBounds(group.getBounds(), {padding: [30, 30], maxZoom: 8});
-        } else if (shelterMarkers.length > 0) {
-            var group = new L.featureGroup(shelterMarkers);
-            map.fitBounds(group.getBounds(), {padding: [30, 30], maxZoom: 8});
+        var layers = alertMarkers.concat(shelterMarkers);
+        if (userMarker) layers = layers.concat([userMarker]);
+        if (layers.length > 0) {
+            var group = new L.featureGroup(layers);
+            map.fitBounds(group.getBounds(), {padding: [40, 40], maxZoom: 11});
         }
     };
 
     // ── signal Android: map ready ───────────────────────────────────────────
-    map.whenReady(function() {
+    function notifyReady() {
         if (window.SafePathBridge) {
             window.SafePathBridge.onMapReady();
         }
+    }
+    map.whenReady(function() {
+        notifyReady();
+        // Retry once in case the bridge attached slightly later
+        setTimeout(notifyReady, 300);
     });
 </script>
 </body>

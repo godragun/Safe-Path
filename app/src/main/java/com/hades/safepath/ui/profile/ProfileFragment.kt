@@ -8,6 +8,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.hades.safepath.R
+import com.hades.safepath.auth.VerificationRepository
 import com.hades.safepath.databinding.FragmentProfileBinding
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.jan.supabase.SupabaseClient
@@ -25,6 +26,9 @@ class ProfileFragment : Fragment() {
 
     @Inject
     lateinit var supabaseClient: SupabaseClient
+
+    @Inject
+    lateinit var verificationRepository: VerificationRepository
 
     private var _binding: FragmentProfileBinding? = null
     private val binding get() = _binding!!
@@ -65,9 +69,7 @@ class ProfileFragment : Fragment() {
 
         binding.btnLogout.setOnClickListener {
             lifecycleScope.launch {
-                try {
-                    supabaseClient.auth.signOut()
-                } catch (e: Exception) {}
+                verificationRepository.signOut()
                 findNavController().navigate(R.id.action_global_authFragment)
             }
         }

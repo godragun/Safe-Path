@@ -62,6 +62,11 @@ class SafeBroadcastRepository @Inject constructor(
 
         val localId = pendingDao.insert(pending)
 
+        if (!com.hades.safepath.data.remote.SupabaseConfig.isConfigured()) {
+            scheduleFlushWorker()
+            return ImSafeResult.Queued
+        }
+
         if (networkMonitor.isOnline()) {
             val sent = trySendPending(pending.copy(localId = localId))
             if (sent) {

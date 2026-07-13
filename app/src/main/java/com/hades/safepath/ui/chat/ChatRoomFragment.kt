@@ -101,12 +101,29 @@ class ChatRoomFragment : Fragment() {
             val content = binding.etMessage.text.toString().trim()
             if (content.isNotEmpty()) {
                 val isAnonymous = binding.checkboxAnonymous.isChecked
-                viewModel.sendMessage(roomId, content, "User", isAnonymous).observe(viewLifecycleOwner) { result ->
+                val senderName = viewModel.currentUserId?.let { "User" } ?: "User"
+                if (viewModel.currentUserId == null) {
+                    android.widget.Toast.makeText(
+                        requireContext(),
+                        "Sign in to send messages",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    return@setOnClickListener
+                }
+                binding.btnSend.isEnabled = false
+                viewModel.sendMessage(roomId, content, senderName, isAnonymous).observe(viewLifecycleOwner) { result ->
+                    binding.btnSend.isEnabled = true
+                    result.onSuccess {
+                        binding.etMessage.text.clear()
+                    }
                     result.onFailure { error ->
-                        android.widget.Toast.makeText(requireContext(), "Failed to send: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(
+                            requireContext(),
+                            "Failed to send: ${error.message}",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
-                binding.etMessage.text.clear()
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.hades.safepath.ai
 
+import com.hades.safepath.BuildConfig
 import com.hades.safepath.data.dao.AiQaCacheDao
 import com.hades.safepath.data.entity.AiQaCacheEntity
 import com.hades.safepath.util.NetworkMonitor
@@ -28,13 +29,7 @@ class AiQaRepository @Inject constructor(
 
     fun observeHistory(): Flow<List<AiQaCacheEntity>> = cacheDao.observeRecent(40)
 
-    val suggestedQuestions: List<String> = listOf(
-        "What should I do if flood water is rising near my house?",
-        "How do I prepare a go-bag for a family with kids?",
-        "What are the first steps after a landslide warning?",
-        "Where should I go during a tsunami alert in Sri Lanka?",
-        "How can I purify drinking water after a disaster?"
-    )
+    val suggestedQuestions: List<String> = AiQaFaqCatalog.suggestedQuestions
 
     suspend fun ask(question: String, disasterHint: String? = null): AiQaResult {
         val trimmed = question.trim()
@@ -52,9 +47,32 @@ class AiQaRepository @Inject constructor(
             )
         }
 
-        if (!networkMonitor.isOnline()) {
+        // Built-in FAQ — works offline and without a Gemini key
+        AiQaFaqCatalog.findAnswer(trimmed)?.let { faq ->
+            cacheDao.upsert(
+                AiQaCacheEntity(
+                    questionKey = key,
+                    question = trimmed,
+                    answer = faq.answer,
+                    topic = faq.topic,
+                    fromNetwork = false
+                )
+            )
+            return AiQaResult.Success(
+                question = trimmed,
+                answer = faq.answer,
+                topic = faq.topic,
+                fromCache = false
+            )
+        }
+
+        val geminiReady = BuildConfig.GEMINI_API_KEY.isNotBlank() &&
+            !BuildConfig.GEMINI_API_KEY.equals("placeholder", ignoreCase = true) &&
+            !BuildConfig.GEMINI_API_KEY.contains("your_gemini", ignoreCase = true)
+
+        if (!networkMonitor.isOnline() || !geminiReady) {
             return AiQaResult.Error(
-                "You're offline and this question isn't cached yet. Try a suggested question you've asked before, or reconnect once to save answers for offline use."
+                "No saved answer for that question yet. Try a suggested chip below, or add a Gemini API key and go online for custom questions."
             )
         }
 
@@ -78,22 +96,28 @@ class AiQaRepository @Inject constructor(
                 )
             },
             onFailure = { e ->
+                // Last resort: fuzzy FAQ if Gemini fails
+                AiQaFaqCatalog.findAnswer(trimmed)?.let { faq ->
+                    return@fold AiQaResult.Success(
+                        question = trimmed,
+                        answer = faq.answer,
+                        topic = faq.topic,
+                        fromCache = false
+                    )
+                }
                 AiQaResult.Error(e.message ?: "AI could not answer right now.")
             }
         )
     }
 
     private fun normalizeKey(question: String): String {
-        val normalized = question.lowercase()
-            .replace(Regex("[^a-z0-9\\s]"), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
+        val normalized = AiQaFaqCatalog.normalize(question)
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(normalized.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }.take(32)
     }
 
     companion object {
-        private const val CACHE_TTL_MS = 30L * 24L * 60L * 60L * 1000L // 30 days
+        private const val CACHE_TTL_MS = 30L * 24L * 60L * 60L * 1000L
     }
 }

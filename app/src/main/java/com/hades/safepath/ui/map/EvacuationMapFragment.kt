@@ -1,7 +1,10 @@
 package com.hades.safepath.ui.map
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
@@ -10,18 +13,21 @@ import android.webkit.WebViewClient
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
-import com.hades.safepath.data.model.Alert
 import com.hades.safepath.data.entity.Shelter
+import com.hades.safepath.data.model.Alert
 import com.hades.safepath.databinding.FragmentEvacuationMapBinding
-import android.content.Intent
-import android.net.Uri
+import com.hades.safepath.location.LastLocationCache
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class EvacuationMapFragment : Fragment() {
@@ -29,6 +35,9 @@ class EvacuationMapFragment : Fragment() {
     private var _binding: FragmentEvacuationMapBinding? = null
     private val binding get() = _binding!!
     private val viewModel: MapViewModel by activityViewModels()
+
+    @Inject lateinit var lastLocationCache: LastLocationCache
+
     private lateinit var fusedLocationClient: FusedLocationProviderClient
 
     private var mapIsReady = false
@@ -37,22 +46,17 @@ class EvacuationMapFragment : Fragment() {
     private var userLat: Double? = null
     private var userLng: Double? = null
 
-    /** Bridge so JavaScript can signal back to Android */
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) fetchGpsLocation() else applyCachedOrFallbackLocation()
+    }
+
     inner class MapBridge {
         @JavascriptInterface
         fun onMapReady() {
-            android.util.Log.d("EvacuationMap", "onMapReady called from JS!")
-            activity?.runOnUiThread {
-                mapIsReady = true
-                android.util.Log.d("EvacuationMap", "Injecting pending alerts: ${pendingAlerts?.size}")
-                // Push user location into the map if we already have it
-                userLat?.let { lat -> userLng?.let { lng -> pushUserLocation(lat, lng) } }
-                // Inject any alerts that arrived before the map was ready
-                pendingAlerts?.let { injectAlerts(it) }
-                pendingAlerts = null
-                pendingShelters?.let { addShelterMarkers(it) }
-                pendingShelters = null
-            }
+            android.util.Log.d("EvacuationMap", "onMapReady from JS")
+            activity?.runOnUiThread { markMapReadyAndFlush() }
         }
 
         @JavascriptInterface
@@ -70,8 +74,12 @@ class EvacuationMapFragment : Fragment() {
                     if (genericIntent.resolveActivity(requireActivity().packageManager) != null) {
                         startActivity(genericIntent)
                     } else {
-                        val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng"))
-                        startActivity(browserIntent)
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+                            )
+                        )
                     }
                 }
             }
@@ -79,7 +87,8 @@ class EvacuationMapFragment : Fragment() {
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentEvacuationMapBinding.inflate(inflater, container, false)
@@ -88,7 +97,6 @@ class EvacuationMapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
         requestUserLocation()
         setupWebView()
@@ -99,26 +107,73 @@ class EvacuationMapFragment : Fragment() {
     }
 
     private fun requestUserLocation() {
+        // Show cached/fallback immediately so the blue dot appears even before GPS
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
+            if (userLat == null) {
+                userLat = lat
+                userLng = lon
+                if (mapIsReady) pushUserLocation(lat, lon)
+            }
+        }
+
         if (ContextCompat.checkSelfPermission(
                 requireContext(), Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
         ) {
-            fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-                .addOnSuccessListener { loc ->
-                    if (loc != null) {
-                        userLat = loc.latitude
-                        userLng = loc.longitude
-                        // If map is already ready, push location now
-                        if (mapIsReady) pushUserLocation(loc.latitude, loc.longitude)
-                    }
+            fetchGpsLocation()
+        } else {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchGpsLocation() {
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    userLat = loc.latitude
+                    userLng = loc.longitude
+                    lastLocationCache.save(loc.latitude, loc.longitude)
+                    if (mapIsReady) pushUserLocation(loc.latitude, loc.longitude)
+                } else {
+                    applyCachedOrFallbackLocation()
                 }
+            }
+            .addOnFailureListener { applyCachedOrFallbackLocation() }
+    }
+
+    private fun applyCachedOrFallbackLocation() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
+            userLat = lat
+            userLng = lon
+            if (mapIsReady) pushUserLocation(lat, lon)
         }
     }
 
     private fun pushUserLocation(lat: Double, lng: Double) {
-        binding.webViewMap.evaluateJavascript(
-            "setUserLocation($lat, $lng);", null
-        )
+        val web = _binding?.webViewMap ?: return
+        web.evaluateJavascript("setUserLocation($lat, $lng);", null)
+    }
+
+    private fun markMapReadyAndFlush() {
+        if (_binding == null) return
+        mapIsReady = true
+        userLat?.let { lat -> userLng?.let { lng -> pushUserLocation(lat, lng) } }
+        val shelters = pendingShelters ?: viewModel.shelters.value
+        pendingShelters = null
+        val alerts = pendingAlerts ?: viewModel.activeAlerts.value
+        pendingAlerts = null
+        redrawMarkers(alerts.orEmpty(), shelters.orEmpty())
+    }
+
+    private fun redrawMarkers(alerts: List<Alert>, shelters: List<Shelter>) {
+        val web = _binding?.webViewMap ?: return
+        web.evaluateJavascript("clearHazardMarkers();", null)
+        addShelterMarkers(shelters)
+        injectAlerts(alerts)
+        web.evaluateJavascript("fitAlerts();", null)
     }
 
     @Suppress("SetJavaScriptEnabled")
@@ -136,14 +191,15 @@ class EvacuationMapFragment : Fragment() {
             allowUniversalAccessFromFileURLs = true
         }
         binding.webViewMap.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-
-        // Register the JavaScript ↔ Android bridge
         binding.webViewMap.addJavascriptInterface(MapBridge(), "SafePathBridge")
 
         binding.webViewMap.webChromeClient = object : android.webkit.WebChromeClient() {
             override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage?): Boolean {
                 consoleMessage?.let {
-                    android.util.Log.d("WebViewConsole", "${it.message()} -- From line ${it.lineNumber()} of ${it.sourceId()}")
+                    android.util.Log.d(
+                        "WebViewConsole",
+                        "${it.message()} -- line ${it.lineNumber()}"
+                    )
                 }
                 return true
             }
@@ -152,24 +208,25 @@ class EvacuationMapFragment : Fragment() {
         binding.webViewMap.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                // Start loading alerts from Supabase
+                // Backup if JS onMapReady never fires (CDN / timing)
+                if (!mapIsReady) {
+                    binding.webViewMap.evaluateJavascript(
+                        "if (window.SafePathBridge) { SafePathBridge.onMapReady(); }",
+                        null
+                    )
+                }
                 viewModel.loadActiveAlerts()
             }
         }
 
         binding.webViewMap.loadUrl("file:///android_asset/map.html")
 
-        // Watch for alert data — inject when map is ready
         viewModel.activeAlerts.observe(viewLifecycleOwner) { alerts ->
             val count = alerts.size
             binding.tvActiveAlertCount.text =
                 "$count active alert${if (count == 1) "" else "s"}"
-
             if (mapIsReady) {
-                binding.webViewMap.evaluateJavascript("clearAllMarkers();", null)
-                // re-add shelters if already loaded
-                viewModel.shelters.value?.let { addShelterMarkers(it) }
-                injectAlerts(alerts)
+                redrawMarkers(alerts, viewModel.shelters.value.orEmpty())
             } else {
                 pendingAlerts = alerts
             }
@@ -177,7 +234,7 @@ class EvacuationMapFragment : Fragment() {
 
         viewModel.shelters.observe(viewLifecycleOwner) { shelters ->
             if (mapIsReady) {
-                addShelterMarkers(shelters)
+                redrawMarkers(viewModel.activeAlerts.value.orEmpty(), shelters)
             } else {
                 pendingShelters = shelters
             }
@@ -185,41 +242,34 @@ class EvacuationMapFragment : Fragment() {
     }
 
     private fun injectAlerts(alerts: List<Alert>) {
-        android.util.Log.d("EvacuationMap", "injectAlerts called with ${alerts.size} alerts")
         alerts.forEach { alert ->
-            // Skip alerts with no location data
             if (alert.latitude == 0.0 && alert.longitude == 0.0) return@forEach
-
-            val type     = alert.type.sanitize()
+            val type = alert.type.sanitize()
             val severity = alert.severity.sanitize()
             val district = alert.district.sanitize()
-            val desc     = alert.description.sanitize()
-
-            android.util.Log.d("EvacuationMap", "Injecting alert: lat=${alert.latitude}, lng=${alert.longitude}")
-
+            val desc = alert.description.sanitize()
             binding.webViewMap.evaluateJavascript(
                 "addAlertMarker(${alert.latitude}, ${alert.longitude}, " +
-                "'$type', '$severity', '$district', '$desc');",
+                    "'$type', '$severity', '$district', '$desc');",
                 null
             )
         }
-        android.util.Log.d("EvacuationMap", "Calling fitAlerts()")
-        binding.webViewMap.evaluateJavascript("fitAlerts();", null)
     }
 
     private fun addShelterMarkers(shelters: List<Shelter>) {
         shelters.forEach { shelter ->
             binding.webViewMap.evaluateJavascript(
-                "addShelterMarker(${shelter.lat}, ${shelter.lon}, '${shelter.name.sanitize()}');", null
+                "addShelterMarker(${shelter.lat}, ${shelter.lon}, '${shelter.name.sanitize()}');",
+                null
             )
         }
     }
 
-    // Remove single-quotes, newlines — prevents JS injection / syntax errors
     private fun String.sanitize() =
-        replace("'", "\\'").replace("\n", " ").replace("\r", " ")
+        replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ").replace("\r", " ")
 
     override fun onDestroyView() {
+        mapIsReady = false
         super.onDestroyView()
         _binding = null
     }

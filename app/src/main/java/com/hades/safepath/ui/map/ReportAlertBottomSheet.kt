@@ -98,7 +98,12 @@ class ReportAlertBottomSheet : BottomSheetDialogFragment() {
                     .putString("last_alert_type", type)
                     .apply()
                 mapViewModel.loadActiveAlerts()
-                Toast.makeText(context, R.string.report_success, Toast.LENGTH_LONG).show()
+                val msg = if (com.hades.safepath.data.remote.SupabaseConfig.isConfigured()) {
+                    getString(R.string.report_success)
+                } else {
+                    "Alert saved on this device. Add real Supabase keys to sync online."
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                 dismiss()
             }.onFailure { e ->
                 Toast.makeText(context, "Failed: ${e.message}", Toast.LENGTH_LONG).show()

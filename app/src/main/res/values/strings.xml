@@ -99,8 +99,8 @@
     <string name="ai_qa_history">Saved answers</string>
     <string name="ai_qa_hint">Ask what to do…</string>
     <string name="ai_qa_ask">Ask</string>
-    <string name="ai_qa_banner_online">Online — new answers save for offline use</string>
-    <string name="ai_qa_banner_offline">Offline — only previously saved answers work</string>
+    <string name="ai_qa_banner_online">Online — suggested answers work anytime; custom AI answers save offline</string>
+    <string name="ai_qa_banner_offline">Offline — tap a suggested question for a built-in answer</string>
     <string name="view_live_alert_map">View live alert map</string>
 
     <!-- Report alert sheet -->

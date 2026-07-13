@@ -16,6 +16,9 @@ import com.hades.safepath.data.repository.ShelterRepository
 import com.hades.safepath.guidance.DecisionEngine
 import com.hades.safepath.location.SafePathLocationManager
 import com.hades.safepath.routing.RoutingEngine
+import io.github.jan.supabase.createSupabaseClient
+import io.github.jan.supabase.gotrue.Auth
+import io.github.jan.supabase.postgrest.Postgrest
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -53,8 +56,17 @@ class OfflineModeTest {
         db = SafePathDatabase.getInstance(context)
         val appDb = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).build()
 
+        // Client required by AlertRepository constructor; offline tests only use local Room saves.
+        val supabase = createSupabaseClient(
+            supabaseUrl = BuildConfig.SUPABASE_URL.ifBlank { "https://example.supabase.co" },
+            supabaseKey = BuildConfig.SUPABASE_ANON_KEY.ifBlank { "test-anon-key" }
+        ) {
+            install(Auth)
+            install(Postgrest)
+        }
+
         val guidanceRepo = GuidanceRepository(db.guidanceStepDao(), db.packItemDao())
-        val alertRepo = AlertRepository(appDb.alertDao())
+        val alertRepo = AlertRepository(appDb.alertDao(), supabase)
         val locationManager = SafePathLocationManager(context)
 
         routingEngine = RoutingEngine(context, db)

@@ -7,24 +7,27 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import com.hades.safepath.R
-import com.hades.safepath.data.remote.SupabaseClient
+import com.hades.safepath.auth.VerificationRepository
 import com.hades.safepath.databinding.FragmentSettingsBinding
-import io.github.jan.supabase.gotrue.auth
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
-// No @AndroidEntryPoint needed — no Hilt injections in this fragment
+@AndroidEntryPoint
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
 
+    @Inject
+    lateinit var verificationRepository: VerificationRepository
+
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         _binding = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -41,7 +44,6 @@ class SettingsFragment : Fragment() {
         val prefs = requireActivity()
             .getSharedPreferences("safepath_prefs", Context.MODE_PRIVATE)
 
-        // Dark mode switch
         val isDark = prefs.getBoolean("dark_mode", true)
         binding.switchDarkMode.isChecked = isDark
         binding.tvModeLabel.text = if (isDark) "Dark Mode" else "Light Mode"
@@ -54,25 +56,17 @@ class SettingsFragment : Fragment() {
             )
         }
 
-        // Notifications switch
         val notifEnabled = prefs.getBoolean("notifications_enabled", true)
         binding.switchNotifications.isChecked = notifEnabled
         binding.switchNotifications.setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean("notifications_enabled", checked).apply()
         }
 
-        // Log out
         binding.btnLogout.setOnClickListener {
-            CoroutineScope(Dispatchers.IO).launch {
-                try {
-                    SupabaseClient.client.auth.signOut()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-                withContext(Dispatchers.Main) {
-                    if (isAdded) {
-                        findNavController().navigate(R.id.action_global_authFragment)
-                    }
+            viewLifecycleOwner.lifecycleScope.launch {
+                verificationRepository.signOut()
+                if (isAdded) {
+                    findNavController().navigate(R.id.action_global_authFragment)
                 }
             }
         }

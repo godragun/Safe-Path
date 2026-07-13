@@ -33,14 +33,17 @@ class MapViewModel @Inject constructor(
         viewModelScope.launch {
             _loading.value = true
             try {
-                val alerts = alertRepository.getActiveAlerts()
-                Log.d("MapViewModel", "Loaded ${alerts.size} alerts")
-                alerts.forEach { a -> Log.d("MapViewModel", "Alert ${a.id} at ${a.latitude}, ${a.longitude}") }
-                _activeAlerts.value = alerts
-                
+                // Shelters are local Room data — load even if cloud alerts fail
                 val dbShelters = shelterRepository.getAllShelters()
                 Log.d("MapViewModel", "Loaded ${dbShelters.size} shelters")
                 _shelters.value = dbShelters
+
+                val alerts = alertRepository.getActiveAlerts()
+                Log.d("MapViewModel", "Loaded ${alerts.size} alerts")
+                alerts.forEach { a ->
+                    Log.d("MapViewModel", "Alert ${a.id} at ${a.latitude}, ${a.longitude}")
+                }
+                _activeAlerts.value = alerts
             } catch (e: Exception) {
                 Log.e("MapViewModel", "Error loading data: ${e.message}", e)
                 _activeAlerts.value = emptyList()
