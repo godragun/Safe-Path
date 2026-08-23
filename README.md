@@ -1,9 +1,5 @@
 # SafePath
 
-<p align="center">
-  <img src="./Images/background image in the top.jpg" alt="SafePath Banner" width="100%" />
-</p>
-
 <div style="display: flex; flex-wrap: wrap; gap: 10px;">
   <img src="./output images/front page.png" alt="Front Page" width="200" />
   <img src="./output images/sighup.png" alt="Sign Up" width="200" />
