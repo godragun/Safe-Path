@@ -1,5 +1,26 @@
 # SafePath
 
+<p align="center">
+  <img src="./Images/background image in the top.jpg" alt="SafePath Banner" width="100%" />
+</p>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px;">
+  <img src="./output images/front page.png" alt="Front Page" width="200" />
+  <img src="./output images/sighup.png" alt="Sign Up" width="200" />
+  <img src="./output images/sign in page.png" alt="Sign In Page" width="200" />
+  <img src="./output images/sealect emegncy.png" alt="Select Emergency" width="200" />
+  <img src="./output images/map.png" alt="Offline Map & Routing" width="200" />
+  <img src="./output images/emegency pack .png" alt="Emergency Pack" width="200" />
+  <img src="./output images/survial guide 1.png" alt="Survival Guide 1" width="200" />
+  <img src="./output images/survial guide 2.png" alt="Survival Guide 2" width="200" />
+  <img src="./output images/survial list.png" alt="Survival List" width="200" />
+  <img src="./output images/chat.png" alt="Chat" width="200" />
+  <img src="./output images/settings.png" alt="Settings" width="200" />
+  <img src="./output images/veryfi login.jpeg" alt="Phone / Email verification" width="200" />
+  <img src="./output images/AI.jpeg" alt="AI personalized emergency pack" width="200" />
+  <img src="./output images/AI constome fication in pro version.jpeg" alt="AI customization / pro personalization" width="200" />
+</div>
+
 Offline-first disaster response and evacuation Android app for **Sri Lanka**.  
 Core survival tools work without mobile data. When online, SafePath adds verification, Family Circle, community chat, AI help, and cloud sync.
 
@@ -81,33 +102,7 @@ Core survival tools work without mobile data. When online, SafePath adds verific
 
 ---
 
-## Screenshots
 
-### Core app
-
-<div style="display: flex; flex-wrap: wrap; gap: 10px;">
-  <img src="./output images/front page.png" alt="Front Page" width="200" />
-  <img src="./output images/sighup.png" alt="Sign Up" width="200" />
-  <img src="./output images/sign in page.png" alt="Sign In Page" width="200" />
-  <img src="./output images/sealect emegncy.png" alt="Select Emergency" width="200" />
-  <img src="./output images/map.png" alt="Offline Map & Routing" width="200" />
-  <img src="./output images/emegency pack .png" alt="Emergency Pack" width="200" />
-  <img src="./output images/survial guide 1.png" alt="Survival Guide 1" width="200" />
-  <img src="./output images/survial guide 2.png" alt="Survival Guide 2" width="200" />
-  <img src="./output images/survial list.png" alt="Survival List" width="200" />
-  <img src="./output images/chat.png" alt="Chat" width="200" />
-  <img src="./output images/settings.png" alt="Settings" width="200" />
-</div>
-
-### Newer features
-
-<div style="display: flex; flex-wrap: wrap; gap: 10px;">
-  <img src="./output images/veryfi login.jpeg" alt="Phone / Email verification" width="200" />
-  <img src="./output images/AI.jpeg" alt="AI personalized emergency pack" width="200" />
-  <img src="./output images/AI constome fication in pro version.jpeg" alt="AI customization / pro personalization" width="200" />
-</div>
-
----
 
 ## Architecture
 
