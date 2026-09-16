@@ -1,21 +1,22 @@
 package com.hades.safepath.routing
 
 import android.util.Log
+import com.hades.safepath.data.entity.HazardEvent
 import java.util.PriorityQueue
 
 /**
  * Standard Dijkstra shortest-path algorithm for [RoadGraph].
  *
- * Safety invariant (R3 criterion 7):
- *   Edges where [Edge.isHazardous] == true are COMPLETELY SKIPPED from the
- *   search space. They are never relaxed, never traversed, and never appear
- *   in the returned path — regardless of whether they would produce a shorter
- *   route. If the only available path is hazardous, [shortestPath] returns
- *   an empty list.
+ * Safety invariant:
+ *   Edges where [Edge.isHazardous] == true or those crossing an active hazard
+ *   receive a dynamic weight penalty. If the penalty is too high, they are 
+ *   practically skipped.
  */
 object Dijkstra {
 
     private const val TAG = "Dijkstra"
+    
+    private const val BASE_HAZARD_PENALTY = 100.0 // Multiplier for base weight
 
     /**
      * Finds the shortest safe path from [startId] to [endId] in [graph].
@@ -23,10 +24,16 @@ object Dijkstra {
      * @param graph   The road graph to search.
      * @param startId Node ID of the origin.
      * @param endId   Node ID of the destination.
+     * @param activeHazards List of currently active dynamic hazards.
      * @return Ordered list of [Node]s from start to end (inclusive),
      *         or an empty list if no safe path exists.
      */
-    fun shortestPath(graph: RoadGraph, startId: Long, endId: Long): List<Node> {
+    fun shortestPath(
+        graph: RoadGraph, 
+        startId: Long, 
+        endId: Long, 
+        activeHazards: List<HazardEvent> = emptyList()
+    ): List<Node> {
         if (!graph.nodes.containsKey(startId)) {
             Log.w(TAG, "Start node $startId not in graph — returning empty path")
             return emptyList()
@@ -53,7 +60,7 @@ object Dijkstra {
         val visited = mutableSetOf<Long>()
 
         while (queue.isNotEmpty()) {
-            val (currentId, currentDist) = queue.poll()
+            val (currentId, currentDist) = queue.poll()!!
 
             if (currentId in visited) continue
             visited.add(currentId)
@@ -61,13 +68,46 @@ object Dijkstra {
             if (currentId == endId) break  // early exit
 
             for (edge in graph.getNeighbours(currentId)) {
-                // SAFETY CRITICAL: skip hazardous edges entirely (R3 criterion 7)
-                if (edge.isHazardous) continue
+                var penalty = 1.0
+                
+                // Static hazards
+                if (edge.isHazardous) {
+                    penalty = BASE_HAZARD_PENALTY
+                }
+                
+                // Dynamic hazards
+                val destNode = graph.nodes[edge.toId]
+                if (destNode != null) {
+                    for (hazard in activeHazards) {
+                        // Very rough proximity check (Haversine would be better)
+                        val distToHazard = GeoUtils.distanceMeters(
+                            destNode.lat, destNode.lon, hazard.latitude, hazard.longitude
+                        )
+                        if (distToHazard < 500) { // 500m radius
+                            val typePenalty = when (hazard.type) {
+                                "FLOOD" -> 500.0
+                                "LANDSLIDE" -> 1000.0
+                                "FIRE" -> 800.0
+                                "ROAD_BLOCK", "BUILDING_COLLAPSE" -> 10000.0 // Practically blocked
+                                else -> BASE_HAZARD_PENALTY
+                            }
+                            
+                            val severityMultiplier = when (hazard.severity) {
+                                "CRITICAL", "IMMINENT" -> 2.0
+                                "HIGH", "ALERT" -> 1.5
+                                "MODERATE" -> 1.0
+                                else -> 0.5
+                            }
+                            
+                            penalty += (typePenalty * severityMultiplier)
+                        }
+                    }
+                }
 
                 val neighbourId = edge.toId
                 if (neighbourId in visited) continue
 
-                val newDist = currentDist + edge.weightMeters
+                val newDist = currentDist + (edge.weightMeters * penalty)
                 if (newDist < dist.getValue(neighbourId)) {
                     dist[neighbourId] = newDist
                     prev[neighbourId] = currentId

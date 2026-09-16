@@ -73,6 +73,37 @@ class ProfileFragment : Fragment() {
                 findNavController().navigate(R.id.action_global_authFragment)
             }
         }
+        
+        setupLanguageSpinner()
+    }
+    
+    private fun setupLanguageSpinner() {
+        val languages = listOf("English", "Español", "தமிழ்")
+        val locales = listOf("en", "es", "ta")
+        
+        val adapter = android.widget.ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            languages
+        )
+        binding.spinnerLanguage.adapter = adapter
+        
+        val currentLocales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+        val currentLocaleStr = if (!currentLocales.isEmpty) currentLocales.get(0)?.language ?: "en" else "en"
+        val selectedIndex = locales.indexOf(currentLocaleStr).takeIf { it >= 0 } ?: 0
+        binding.spinnerLanguage.setSelection(selectedIndex)
+        
+        binding.spinnerLanguage.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                val selectedLocale = locales[position]
+                if (selectedLocale != currentLocaleStr) {
+                    val localeList = androidx.core.os.LocaleListCompat.forLanguageTags(selectedLocale)
+                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(localeList)
+                }
+            }
+
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+        }
     }
 
     override fun onDestroyView() {

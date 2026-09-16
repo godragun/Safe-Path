@@ -68,6 +68,13 @@ object HazardMapLoader {
     }
 
     /**
+     * Loads the base road network (R.raw.road_network).
+     */
+    @Throws(IOException::class)
+    fun getRoadNetwork(context: Context): JSONArray =
+        loadFeatures(context, R.raw.road_network)
+
+    /**
      * Loads flood hazard zone polygons (R.raw.flood_zones).
      * Source: DMC/NBRO flood data — PLACEHOLDER for prototype.
      */

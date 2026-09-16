@@ -28,6 +28,7 @@ class RoutingEngine(
 
     private lateinit var graph: RoadGraph
     private val shelterRepository = ShelterRepository(db.shelterDao())
+    private val hazardRepository = com.hades.safepath.data.repository.HazardRepository(db.hazardEventDao())
 
     // -------------------------------------------------------------------------
     // Initialisation
@@ -42,7 +43,7 @@ class RoutingEngine(
     suspend fun initialise() = withContext(Dispatchers.IO) {
         Log.d(TAG, "Initialising routing engine...")
 
-        val roadFeatures = HazardMapLoader.getHazardRoads(context)
+        val roadFeatures = HazardMapLoader.getRoadNetwork(context)
         val floodFeatures = HazardMapLoader.getHazardRoads(context)
         val landslideFeatures = HazardMapLoader.getLandslideZones(context)
 
@@ -83,7 +84,8 @@ class RoutingEngine(
             return@withContext emptyList()
         }
 
-        val path = Dijkstra.shortestPath(graph, startId, endId)
+        val activeHazards = hazardRepository.getActiveHazards(System.currentTimeMillis())
+        val path = Dijkstra.shortestPath(graph, startId, endId, activeHazards)
 
         if (path.isEmpty()) {
             Log.w(TAG, "No safe path found from ($userLat,$userLon) to shelter ${shelter.name}")

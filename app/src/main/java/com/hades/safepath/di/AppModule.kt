@@ -88,4 +88,29 @@ object AppModule {
     fun provideSafePathGuidanceStepDao(database: SafePathDatabase): com.hades.safepath.data.dao.GuidanceStepDao {
         return database.guidanceStepDao()
     }
+
+    @Provides
+    @Singleton
+    fun provideRoutingEngine(
+        @ApplicationContext context: Context,
+        database: SafePathDatabase
+    ): com.hades.safepath.routing.RoutingEngine {
+        return com.hades.safepath.routing.RoutingEngine(context, database)
+    }
+
+    @Provides
+    fun provideHazardEventDao(database: SafePathDatabase): com.hades.safepath.data.dao.HazardEventDao {
+        return database.hazardEventDao()
+    }
+
+    @Provides
+    fun provideHazardNodeDao(database: SafePathDatabase): com.hades.safepath.data.dao.HazardNodeDao {
+        return database.hazardNodeDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideHazardNodeRepository(dao: com.hades.safepath.data.dao.HazardNodeDao): com.hades.safepath.data.repository.HazardNodeRepository {
+        return com.hades.safepath.data.repository.LocalHazardNodeRepository(dao)
+    }
 }

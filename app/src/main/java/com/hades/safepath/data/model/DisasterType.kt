@@ -5,5 +5,9 @@ enum class DisasterType {
     LANDSLIDE,
     CYCLONE,
     DROUGHT,
+    FIRE,
+    MEDICAL,
+    EARTHQUAKE,
+    STRUCTURAL_COLLAPSE,
     UNKNOWN
 }

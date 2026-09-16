@@ -6,8 +6,8 @@
     android:layout_height="match_parent">
 
     <!-- FULL SCREEN MAP -->
-    <WebView
-        android:id="@+id/webViewMap"
+    <org.osmdroid.views.MapView
+        android:id="@+id/mapView"
         android:layout_width="0dp"
         android:layout_height="0dp"
         app:layout_constraintTop_toTopOf="parent"

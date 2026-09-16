@@ -1,0 +1,19 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.6337, 7.2906],
+          [80.6437, 7.3006]
+        ]
+      },
+      "properties": {
+        "id": "mock_road_1",
+        "name": "Mock Road"
+      }
+    }
+  ]
+}

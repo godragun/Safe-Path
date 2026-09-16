@@ -37,9 +37,11 @@ import kotlinx.coroutines.launch
         com.hades.safepath.data.entity.PendingSafeBroadcastEntity::class,
         com.hades.safepath.data.entity.PersonalizedPackMetaEntity::class,
         com.hades.safepath.data.entity.MeshNoteEntity::class,
-        com.hades.safepath.data.entity.AiQaCacheEntity::class
+        com.hades.safepath.data.entity.AiQaCacheEntity::class,
+        com.hades.safepath.data.entity.HazardEvent::class,
+        com.hades.safepath.data.entity.HazardNodeEntity::class
     ],
-    version = 8,
+    version = 10,
     exportSchema = false
 )
 abstract class SafePathDatabase : RoomDatabase() {
@@ -54,6 +56,8 @@ abstract class SafePathDatabase : RoomDatabase() {
     abstract fun personalizedPackMetaDao(): com.hades.safepath.data.dao.PersonalizedPackMetaDao
     abstract fun meshNoteDao(): com.hades.safepath.data.dao.MeshNoteDao
     abstract fun aiQaCacheDao(): com.hades.safepath.data.dao.AiQaCacheDao
+    abstract fun hazardEventDao(): com.hades.safepath.data.dao.HazardEventDao
+    abstract fun hazardNodeDao(): com.hades.safepath.data.dao.HazardNodeDao
 
     companion object {
         @Volatile
