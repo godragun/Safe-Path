@@ -66,16 +66,24 @@ Core survival tools work without mobile data. When online, SafePath adds verific
 - **Personalize with AI** (household size, kids, elderly, pets, medical needs)  
 - **Ask SafePath AI** from Home — flood / landslide / pack / first-aid Q&A with offline cache  
 
-### Maps & routing
-- **Offline Evacuation Map** (`OfflineMapFragment`) — OsmDroid native map, zero CDN tile fetches  
-- Local GeoJSON overlays: flood (`#40007BFF`), landslide (`#40DC3545`), road network (gray)  
-- Room-seeded verified shelters with green markers, distance, capacity & contact bottom sheet  
-- Hazard-aware Dijkstra polyline (`#00C853`) to nearest / selected shelter  
-- Optional basemap: place OsmDroid archives under `app/src/main/assets/tiles/` (zoom 8–16)  
-- GPS via FusedLocationProvider + `LastLocationCache` (Airplane Mode safe)  
-- Without tile archives the map stays offline and uses vector overlays as the basemap  
-- Home Sri Lanka silhouette WebView for the alert card  
-- Tile packaging guide: [docs/OFFLINE_MAP.md](docs/OFFLINE_MAP.md) · [assets/tiles/README.txt](app/src/main/assets/tiles/README.txt)
+### Maps & routing (dual-mode)
+
+SafePath keeps **all** map + route visualization inside the app (no Google Maps /
+Organic Maps / browser redirect for primary navigation).
+
+| Mode | Basemap | Routing |
+|------|---------|---------|
+| **Online** | OpenStreetMap.de rasters (no API key) | OSRM road geometry |
+| **Offline** | Bundled `srilanka_map.mbtiles` (Sri Lanka z6–12) | Hazard-aware Dijkstra on local road GeoJSON |
+| **Auto** | Switches with network (Offline preference is sticky) | Same |
+
+- Tap **● AUTO / ONLINE / OFFLINE** on the map top bar to cycle modes (demo-friendly).
+- **Draw evacuation route** → red road-following polyline + distance / ETA panel.
+- Attribution: tap the footer or see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Guide: [docs/OFFLINE_MAP.md](docs/OFFLINE_MAP.md)
+- Rebuild offline tiles: `python tools/build_offline_tiles.py` (uses OSM.de, not Carto).
+
+Optional: `OSRM_BASE_URL` in `local.properties` to point at a self-hosted OSRM.
 
 ### Survival
 - Offline survival library and step-by-step guides  

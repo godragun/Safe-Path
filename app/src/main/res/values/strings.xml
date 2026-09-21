@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">SafePath</string>
     <string name="back">Back</string>
+    <string name="open_organic_maps">Open in Organic Maps</string>
+    <string name="organic_maps_attribution">Basemap via Organic Maps — organicmaps.app</string>
+    <string name="navigate_shelter_organic">Navigate in Organic Maps</string>
 
     <!-- Phone / email verification -->
     <string name="verify_account_title">Verify your account</string>

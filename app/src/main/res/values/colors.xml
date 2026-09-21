@@ -17,4 +17,18 @@
     <color name="blue_route">#4B8BF5</color>
     <color name="nav_bar">#14181E</color>
     <color name="transparent">#00000000</color>
+
+    <!-- Shared with values-night (must exist in light theme too) -->
+    <color name="color_safe_route">#2980B9</color>
+    <color name="color_text_on_dark">#FFFFFF</color>
+    <color name="color_text_primary">#F4F6F8</color>
+    <color name="color_text_secondary">#9AA3AF</color>
+    <color name="color_card_background">#171A1F</color>
+    <color name="color_background_alert">#0F1114</color>
+    <color name="color_alert_imminent">#C0392B</color>
+    <color name="color_alert_level2">#E67E22</color>
+    <color name="color_alert_advisory">#27AE60</color>
+    <color name="color_chip_offline">#C0392B</color>
+    <color name="color_chip_data">#E67E22</color>
+    <color name="color_chip_cb">#27AE60</color>
 </resources>

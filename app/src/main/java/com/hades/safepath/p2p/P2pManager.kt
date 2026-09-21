@@ -179,6 +179,22 @@ class P2pManager @Inject constructor(
         }
     }
 
+    /** Broadcast an arbitrary JSON string (hazard-node alerts, etc.). */
+    fun broadcastRawJson(json: String) {
+        if (connectedEndpoints.isEmpty()) {
+            Log.d(TAG, "No peers — alert queued locally only: ${json.take(80)}")
+            return
+        }
+        if (json.length > MAX_PAYLOAD_BYTES) {
+            Log.w(TAG, "Raw payload too large (${json.length}), skipping")
+            return
+        }
+        val payload = Payload.fromBytes(json.toByteArray(StandardCharsets.UTF_8))
+        for (endpointId in connectedEndpoints) {
+            connections.sendPayload(endpointId, payload)
+        }
+    }
+
     companion object {
         private const val TAG = "P2pManager"
         const val SERVICE_ID = "com.hades.safepath.MESH"

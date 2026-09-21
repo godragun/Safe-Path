@@ -7,13 +7,14 @@ import com.hades.safepath.data.entity.PackItem
 import com.hades.safepath.data.entity.Shelter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Seeds the SafePath Room database with all required guidance steps,
- * pack items, and shelter records on first launch.
+ * pack items, and shelter records.
  *
- * Called from [SafePathDatabase]'s RoomDatabase.Callback.onCreate().
- * Checks row counts before inserting to avoid duplicate seeding.
+ * Safe to call on every launch — each table is filled independently if empty.
+ * Fixes upgrades where Room onCreate raced before INSTANCE was set (empty shelters).
  *
  * Content review notes:
  * - FLOOD / LANDSLIDE: evacuation guidance — route away from hazard zone.
@@ -24,18 +25,18 @@ object DatabaseSeeder {
 
     private const val TAG = "DatabaseSeeder"
 
+    /**
+     * Ensures shelters / guidance / pack rows exist. Idempotent per table.
+     */
+    suspend fun ensureSeeded(db: SafePathDatabase) = withContext(Dispatchers.IO) {
+        seedShelters(db)
+        seedGuidanceSteps(db)
+        seedPackItems(db)
+    }
+
     fun seed(db: SafePathDatabase) {
         runBlocking(Dispatchers.IO) {
-            // Guard — do nothing if already seeded
-            val existingCount = db.guidanceStepDao().getCount()
-            if (existingCount > 0) {
-                Log.d(TAG, "Database already seeded ($existingCount steps found) — skipping")
-                return@runBlocking
-            }
-
-            seedShelters(db)
-            seedGuidanceSteps(db)
-            seedPackItems(db)
+            ensureSeeded(db)
         }
     }
 

@@ -1,67 +1,30 @@
-Offline tile archives for SafePath (OsmDroid)
+Offline basemap tiles for SafePath (OsmDroid) — 100% in-APK, no network
 
 ================================================================================
-GOAL
+PRIMARY
 ================================================================================
-Ship a Sri Lanka basemap that renders with ZERO network. Place archives here;
-they are copied on first launch to:
-  context.filesDir/osmdroid/archives/
+  app/src/main/assets/tiles/srilanka_map.mbtiles
+
+Full Sri Lanka island, Carto Voyager rasters, zoom 6–12.
+Copied at runtime to filesDir/osmdroid/srilanka_map.mbtiles
 
 ================================================================================
-DIRECTORY LAYOUT
+OPTIONAL ZIP FALLBACK
 ================================================================================
-app/src/main/assets/tiles/
-  README.txt                 (this file)
-  sri_lanka.mbtiles          ← preferred (MBTiles, zoom 8–16)
-  ratnapura.zip              ← optional OsmDroid ZIP atlas
-  kegalle.zip
-  kalutara.zip
-
-Supported extensions: .mbtiles  .zip  .sqlite
-
-Do NOT commit multi-GB tile packs to git unless your team agrees — keep large
-archives on a release USB / CI artifact and copy them into this folder before
-building the disaster-response APK.
+  python tools/build_offline_tiles.py --zip
+  → app/src/main/assets/tiles/Mapnik.zip  (Mapnik/{z}/{x}/{y}.png)
 
 ================================================================================
-HOW TO BUILD TILES (MOBAC — Mobile Atlas Creator)
+OVERVIEW PNGs (optional, low zoom)
 ================================================================================
-1. Download MOBAC: https://mobac.sourceforge.io/
-2. Atlas → New Atlas → format: **Osmdroid ZIP**  OR  **MBTiles**
-3. Map source: OpenStreetMap / Mapnik (or a humanitarian style)
-4. Select bounding box covering Sri Lanka (or pilot districts):
-     Ratnapura, Kegalle, Kalutara  (or whole island)
-5. Zoom levels: **8 through 16** (required band for SafePath)
-6. Create atlas → copy the output file into this folder
-7. Rebuild the app (./gradlew :app:assembleDebug)
-
-Approximate sizes:
-  Island z8–12     ~ 50–150 MB
-  Island z8–16     ~ 1–3 GB   (prefer district packs for APK size)
-  3 districts z10–16 ~ 200–500 MB
+  app/src/main/assets/Mapnik/{z}/{x}/{y}.png   (z6–z9)
 
 ================================================================================
-RUNTIME BEHAVIOUR
+BUILD / REFRESH TILES
 ================================================================================
-- OfflineTileRepository configures OsmDroid disk cache (512 MB max) and
-  an in-memory tile slot count (81) to avoid OOM during rapid pan/zoom.
-- If an archive is present → OfflineTileProvider is used (no HTTP).
-- If no archive is present → map stays offline (`setUseDataConnection(false)`)
-  and draws local GeoJSON roads + hazard polygons as the visual basemap.
-  Routing / shelters still work.
+  python tools/build_offline_tiles.py
 
-================================================================================
-VERIFY OFFLINE
-================================================================================
-1. Install APK, open Offline Evacuation Map once (copies archives).
-2. Enable Airplane Mode.
-3. Kill & reopen the app → basemap (or vector overlays) must still render.
-4. Tap the green FAB → Dijkstra route polyline (#00C853) should appear.
+Downloads Carto Voyager tiles for the full island into srilanka_map.mbtiles.
+Does NOT use tile.openstreetmap.org (avoids OSM 403 blocks).
 
-Unit tests:
-  ./gradlew :app:testDebugUnitTest --tests "com.hades.safepath.map.offline.*"
-  ./gradlew :app:testDebugUnitTest --tests "com.hades.safepath.routing.GraphBuilderHazardTest"
-
-Instrumented:
-  ./gradlew :app:connectedDebugAndroidTest \
-    -Pandroid.testInstrumentationRunnerArguments.class=com.hades.safepath.map.offline.OfflineMapInstrumentedTest
+MapView always uses setUseDataConnection(false).

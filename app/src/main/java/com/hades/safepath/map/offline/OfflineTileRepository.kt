@@ -6,23 +6,23 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.modules.OfflineTileProvider
-import org.osmdroid.tileprovider.tilesource.FileBasedTileSource
+import org.osmdroid.tileprovider.MapTileProviderBase
+import org.osmdroid.tileprovider.modules.SqlTileWriter
 import org.osmdroid.tileprovider.tilesource.ITileSource
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.tileprovider.util.SimpleRegisterReceiver
+import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.BoundingBox
 import java.io.File
 import java.io.FileOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Prepares OsmDroid for offline rendering:
- * - Copies bundled archives from assets/tiles → filesDir/osmdroid/archives
- * - Configures memory + disk caches for zoom 8–16 (OOM-safe rapid pan/zoom)
- * - Builds an [OfflineTileProvider] when a .mbtiles / OsmDroid .zip is present
+ * Bundles offline basemap tiles shipped in the APK:
+ * - Primary: `assets/tiles/srilanka_map.mbtiles` (full island z6–z12)
+ * - Fallback: `assets/tiles/Mapnik.zip` / `srilanka_map.zip`
+ * - Overview: `assets/Mapnik/{z}/{x}/{y}.png` (low zoom only)
  *
- * Never opens an HTTP tile connection — disaster-safe by design.
+ * Never registers a network tile downloader — no OSM 403 tiles.
  */
 @Singleton
 class OfflineTileRepository @Inject constructor(
@@ -30,7 +30,7 @@ class OfflineTileRepository @Inject constructor(
 ) {
     data class TileSetup(
         val hasLocalArchive: Boolean,
-        val offlineProvider: OfflineTileProvider?,
+        val offlineProvider: MapTileProviderBase?,
         val tileSource: ITileSource,
         val archiveNames: List<String>,
         val message: String
@@ -39,121 +39,198 @@ class OfflineTileRepository @Inject constructor(
     private val baseDir: File
         get() = File(context.filesDir, "osmdroid").also { it.mkdirs() }
 
-    private val archiveDir: File
-        get() = File(baseDir, "archives").also { it.mkdirs() }
-
     private val cacheDir: File
         get() = File(baseDir, "tiles").also { it.mkdirs() }
 
+    private val mapnikArchive: File
+        get() = File(baseDir, "$ARCHIVE_TILE_SOURCE_NAME.zip")
+
+    private val mbtilesArchive: File
+        get() = File(baseDir, "$CANONICAL_BASENAME.mbtiles")
+
     suspend fun prepare(): TileSetup = withContext(Dispatchers.IO) {
         configureCaches()
+        purgeAllTileCaches()
         copyBundledArchives()
-        val archives = discoverArchives()
-        if (archives.isEmpty()) {
-            Log.w(TAG, "No offline tile archives found under ${archiveDir.absolutePath}")
+
+        val assetTileCount = countAssetTiles()
+        val hasAssets = assetTileCount > 0
+        val hasZip = mapnikArchive.exists() && mapnikArchive.length() > 0L
+        val hasMbtiles = mbtilesArchive.exists() && mbtilesArchive.length() > 0L
+
+        if (!hasAssets && !hasZip && !hasMbtiles) {
+            Log.w(TAG, "No assets/Mapnik tiles and no bundled archive")
             return@withContext TileSetup(
                 hasLocalArchive = false,
                 offlineProvider = null,
-                tileSource = TileSourceFactory.DEFAULT_TILE_SOURCE,
+                tileSource = offlineOnlyTileSource(),
                 archiveNames = emptyList(),
-                message = "No .mbtiles/.zip found — showing vector overlays only (fully offline)."
+                message = "No offline tiles bundled — vector overlays only."
             )
         }
 
+        val source = offlineOnlyTileSource()
         val provider = runCatching {
-            OfflineTileProvider(
-                SimpleRegisterReceiver(context),
-                archives.toTypedArray()
+            SafePathOfflineTileProvider(
+                registerReceiver = SafePathRegisterReceiver(context),
+                assets = context.assets,
+                tileSource = source,
+                archiveFiles = buildList {
+                    if (hasMbtiles) add(mbtilesArchive)
+                    if (hasZip) add(mapnikArchive)
+                }
             )
         }.getOrElse {
-            Log.w(TAG, "Failed to create OfflineTileProvider: ${it.message}")
+            Log.e(TAG, "SafePathOfflineTileProvider failed", it)
             return@withContext TileSetup(
                 hasLocalArchive = false,
                 offlineProvider = null,
-                tileSource = TileSourceFactory.DEFAULT_TILE_SOURCE,
-                archiveNames = archives.map { f -> f.name },
-                message = "Archives present but unreadable — overlays-only mode."
+                tileSource = source,
+                archiveNames = emptyList(),
+                message = "Map provider failed — overlays only."
             )
         }
 
-        val source = runCatching {
-            FileBasedTileSource.getSource(archives.first().name)
-        }.getOrNull() ?: TileSourceFactory.DEFAULT_TILE_SOURCE
+        val labels = buildList {
+            if (hasMbtiles) add(mbtilesArchive.name)
+            if (hasAssets) add("assets/Mapnik ($assetTileCount tiles)")
+            if (hasZip) add(mapnikArchive.name)
+        }
 
+        Log.i(TAG, "Offline tiles ready: $labels")
         TileSetup(
             hasLocalArchive = true,
             offlineProvider = provider,
             tileSource = source,
-            archiveNames = archives.map { it.name },
-            message = "Offline basemap: ${archives.joinToString { it.name }}"
+            archiveNames = labels,
+            message = "Offline Sri Lanka basemap · ${labels.joinToString()}"
         )
     }
 
-    /**
-     * Bounds memory + disk tile caches so rapid pan/zoom across z8–16
-     * cannot OOM mid-evacuation.
-     */
     fun configureCaches() {
         val cfg = Configuration.getInstance()
+        cfg.load(context, context.getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
         cfg.osmdroidBasePath = baseDir
         cfg.osmdroidTileCache = cacheDir
         cfg.userAgentValue = context.packageName
-
         cfg.tileFileSystemCacheMaxBytes = DISK_CACHE_MAX_BYTES
         cfg.tileFileSystemCacheTrimBytes = DISK_CACHE_TRIM_BYTES
-        cfg.tileDownloadThreads = 2
+        cfg.tileDownloadThreads = 1
         cfg.tileFileSystemThreads = 2
         cfg.cacheMapTileCount = MEMORY_TILE_COUNT
         cfg.expirationOverrideDuration = 365L * 24 * 60 * 60 * 1000
         cfg.isMapTileDownloaderFollowRedirects = false
     }
 
-    private fun copyBundledArchives() {
-        val assetNames = runCatching {
-            context.assets.list(ASSETS_TILES_DIR)?.toList().orEmpty()
-        }.getOrDefault(emptyList())
+    fun offlineOnlyTileSource(): ITileSource = object : XYTileSource(
+        ARCHIVE_TILE_SOURCE_NAME,
+        ZOOM_MIN,
+        ZOOM_MAX,
+        256,
+        ".png",
+        emptyArray()
+    ) {}
 
-        assetNames
-            .filter { name ->
-                name.endsWith(".mbtiles", ignoreCase = true) ||
-                    name.endsWith(".zip", ignoreCase = true) ||
-                    name.endsWith(".sqlite", ignoreCase = true)
-            }
-            .forEach { name ->
-                val out = File(archiveDir, name)
-                if (out.exists() && out.length() > 0L) return@forEach
-                runCatching {
-                    context.assets.open("$ASSETS_TILES_DIR/$name").use { input ->
-                        FileOutputStream(out).use { output -> input.copyTo(output) }
-                    }
-                    Log.d(TAG, "Copied asset tile archive → ${out.absolutePath}")
-                }.onFailure {
-                    Log.w(TAG, "Could not copy $name: ${it.message}")
+    private fun countAssetTiles(): Int {
+        return runCatching {
+            var count = 0
+            fun walk(path: String) {
+                val kids = context.assets.list(path) ?: return
+                if (kids.isEmpty()) {
+                    if (path.endsWith(".png")) count++
+                    return
+                }
+                for (kid in kids) {
+                    val child = if (path.isEmpty()) kid else "$path/$kid"
+                    if (kid.endsWith(".png")) count++
+                    else walk(child)
                 }
             }
+            walk(ARCHIVE_TILE_SOURCE_NAME)
+            count
+        }.getOrDefault(0)
     }
 
-    private fun discoverArchives(): List<File> {
-        val files = archiveDir.listFiles().orEmpty().toList() +
-            baseDir.listFiles().orEmpty().toList()
-        return files
-            .filter { it.isFile }
-            .filter {
-                it.extension.equals("mbtiles", true) ||
-                    it.extension.equals("zip", true) ||
-                    it.extension.equals("sqlite", true)
-            }
-            .distinctBy { it.absolutePath }
-            .sortedBy { it.name }
+    private fun purgeAllTileCaches() {
+        runCatching {
+            val writer = SqlTileWriter()
+            writer.purgeCache()
+            writer.purgeCache(ARCHIVE_TILE_SOURCE_NAME)
+            writer.onDetach()
+        }
+        listOf("cache.db", "cache.db-journal", "cache.db-shm", "cache.db-wal").forEach { name ->
+            File(cacheDir, name).delete()
+        }
+        if (cacheDir.exists()) {
+            cacheDir.deleteRecursively()
+            cacheDir.mkdirs()
+        }
+        context.getExternalFilesDir(null)?.let { ext ->
+            File(ext, "osmdroid/tiles").deleteRecursively()
+        }
     }
+
+    private fun copyBundledArchives() {
+        copyAssetIfNeeded(
+            candidates = listOf(
+                "tiles/$CANONICAL_BASENAME.mbtiles",
+                "tiles/$ARCHIVE_TILE_SOURCE_NAME.mbtiles"
+            ),
+            dest = mbtilesArchive,
+            marker = File(baseDir, ".srilanka_mbtiles_v3")
+        )
+        copyAssetIfNeeded(
+            candidates = listOf(
+                "tiles/$ARCHIVE_TILE_SOURCE_NAME.zip",
+                "tiles/$CANONICAL_BASENAME.zip"
+            ),
+            dest = mapnikArchive,
+            marker = File(baseDir, ".mapnik_zip_v5")
+        )
+    }
+
+    private fun copyAssetIfNeeded(candidates: List<String>, dest: File, marker: File) {
+        val assetPath = candidates.firstOrNull { assetExists(it) } ?: return
+        if (dest.exists() && dest.length() > 0L && marker.exists()) return
+
+        runCatching {
+            if (dest.exists()) dest.delete()
+            context.assets.open(assetPath).use { input ->
+                FileOutputStream(dest).use { output -> input.copyTo(output) }
+            }
+            marker.writeText("ok:${dest.length()}")
+            Log.i(TAG, "Copied $assetPath → ${dest.absolutePath}")
+        }.onFailure {
+            Log.e(TAG, "Archive copy failed for $assetPath", it)
+        }
+    }
+
+    private fun assetExists(path: String): Boolean =
+        runCatching { context.assets.open(path).close(); true }.getOrDefault(false)
 
     companion object {
         private const val TAG = "OfflineTileRepository"
         const val ASSETS_TILES_DIR = "tiles"
-        const val ZOOM_MIN = 8
-        const val ZOOM_MAX = 16
-        private const val MEMORY_TILE_COUNT: Short = 81
-        private const val DISK_CACHE_MAX_BYTES = 512L * 1024L * 1024L
-        private const val DISK_CACHE_TRIM_BYTES = 384L * 1024L * 1024L
+        const val CANONICAL_BASENAME = "srilanka_map"
+        const val ARCHIVE_TILE_SOURCE_NAME = "Mapnik"
+        /** Full-island overview through street-level (see tools/build_offline_tiles.py). */
+        const val ZOOM_MIN = 6
+        const val ZOOM_MAX = 12
+
+        /** Sri Lanka scroll / focus bounds (lat/lon). */
+        const val SL_LAT_MIN = 5.85
+        const val SL_LAT_MAX = 9.90
+        const val SL_LON_MIN = 79.50
+        const val SL_LON_MAX = 82.00
+        const val SL_CENTER_LAT = 7.8731
+        const val SL_CENTER_LON = 80.7718
+        const val DEFAULT_ISLAND_ZOOM = 7.5
+
+        fun sriLankaBoundingBox(): BoundingBox =
+            BoundingBox(SL_LAT_MAX, SL_LON_MAX, SL_LAT_MIN, SL_LON_MIN)
+
+        private const val MEMORY_TILE_COUNT: Short = 160
+        private const val DISK_CACHE_MAX_BYTES = 256L * 1024L * 1024L
+        private const val DISK_CACHE_TRIM_BYTES = 192L * 1024L * 1024L
     }
 }

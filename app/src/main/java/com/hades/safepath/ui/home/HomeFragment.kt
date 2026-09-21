@@ -140,6 +140,10 @@ class HomeFragment : Fragment() {
                         findNavController().navigate(R.id.evacuationMapFragment)
                         true
                     }
+                    R.id.menu_node_dashboard -> {
+                        findNavController().navigate(R.id.action_home_to_nodeDashboard)
+                        true
+                    }
                     R.id.menu_signout -> {
                         showSignOutDialog()
                         true
@@ -208,7 +212,11 @@ class HomeFragment : Fragment() {
     private fun showAboutDialog() {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("SafePath")
-            .setMessage("Version 1.0\nStay Aware. Stay Safe.\n\nBuilt for Sri Lanka.\nEmergency: 119")
+            .setMessage(
+                "Version 1.0\nStay Aware. Stay Safe.\n\nBuilt for Sri Lanka.\nEmergency: 119\n\n" +
+                    "Offline basemap tiles © OpenStreetMap contributors.\n" +
+                    "Optional navigation via Organic Maps — https://organicmaps.app"
+            )
             .setPositiveButton("Close", null)
             .show()
     }

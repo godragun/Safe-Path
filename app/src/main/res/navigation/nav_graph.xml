@@ -126,9 +126,17 @@
             android:id="@+id/action_home_to_evacuationMap"
             app:destination="@id/evacuationMapFragment" />
         <action
+            android:id="@+id/action_home_to_nodeDashboard"
+            app:destination="@id/nodeDashboardFragment" />
+        <action
             android:id="@+id/action_home_to_aiQa"
             app:destination="@id/aiQaFragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/nodeDashboardFragment"
+        android:name="com.hades.safepath.ui.hardware.NodeDashboardFragment"
+        android:label="Node Dashboard" />
 
     <fragment
         android:id="@+id/aiQaFragment"

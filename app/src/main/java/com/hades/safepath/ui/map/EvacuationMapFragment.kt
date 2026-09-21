@@ -23,7 +23,6 @@ import com.hades.safepath.location.LastLocationCache
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.overlay.Marker
@@ -118,7 +117,19 @@ class EvacuationMapFragment : Fragment() {
     }
 
     private fun setupMapView() {
-        binding.mapView.setTileSource(TileSourceFactory.MAPNIK)
+        // Hard offline — EvacuationMapFragment must never hit osm.org (403)
+        binding.mapView.setTileSource(
+            object : org.osmdroid.tileprovider.tilesource.XYTileSource(
+                "Mapnik",
+                com.hades.safepath.map.offline.OfflineTileRepository.ZOOM_MIN,
+                com.hades.safepath.map.offline.OfflineTileRepository.ZOOM_MAX,
+                256,
+                ".png",
+                emptyArray()
+            ) {}
+        )
+        binding.mapView.setUseDataConnection(false)
+        binding.mapView.overlayManager.tilesOverlay.isEnabled = false
         binding.mapView.setMultiTouchControls(true)
         binding.mapView.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
         binding.mapView.controller.setZoom(12.0)

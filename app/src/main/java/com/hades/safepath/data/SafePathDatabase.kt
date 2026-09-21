@@ -20,11 +20,9 @@ import kotlinx.coroutines.launch
 
 /**
  * Room database for SafePath.
- * Includes all entities, DAOs, and seed data loading.
  *
- * On first creation, [DatabaseSeeder.seed] is called via the onCreate callback
- * to populate guidance steps, pack items, and shelter records so the app is
- * fully functional with zero network calls from first launch (R7 criterion 6).
+ * [DatabaseSeeder.ensureSeeded] runs on every [onOpen] so shelters are never
+ * missing after upgrades / destructive migrations (fixes empty-shelter routing).
  */
 @Database(
     entities = [
@@ -72,24 +70,27 @@ abstract class SafePathDatabase : RoomDatabase() {
         }
 
         private fun buildDatabase(context: Context): SafePathDatabase {
-            // Callback that seeds the DB on first creation
+            // Capture Room instance for callbacks (INSTANCE may still be null during onCreate).
+            lateinit var database: SafePathDatabase
             val seedCallback = object : Callback() {
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    super.onCreate(db)
+                override fun onOpen(db: SupportSQLiteDatabase) {
+                    super.onOpen(db)
                     CoroutineScope(Dispatchers.IO).launch {
-                        INSTANCE?.let { DatabaseSeeder.seed(it) }
+                        runCatching { DatabaseSeeder.ensureSeeded(database) }
+                            .onFailure { android.util.Log.e("SafePathDatabase", "Seed failed", it) }
                     }
                 }
             }
 
-            return Room.databaseBuilder(
+            database = Room.databaseBuilder(
                 context,
                 SafePathDatabase::class.java,
                 "safepath_db"
             )
-            .fallbackToDestructiveMigration()
-            .addCallback(seedCallback)
-            .build()
+                .fallbackToDestructiveMigration()
+                .addCallback(seedCallback)
+                .build()
+            return database
         }
     }
 }

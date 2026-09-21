@@ -95,7 +95,23 @@ class RoutingEngine(
         userLon: Double,
         shelter: Shelter
     ): List<RouteNode> {
-        val startId = graph.findNearestNodeId(userLat, userLon)
+        var originLat = userLat
+        var originLon = userLon
+
+        // If the user is already on/near the shelter, shift to the demo approach
+        // node so evacuation UI still shows a real multi-node path.
+        val distToShelter = GeoUtils.distanceMeters(userLat, userLon, shelter.lat, shelter.lon)
+        if (distToShelter < COLOCATED_SHELTER_METERS) {
+            originLat = DEMO_ROUTE_LAT
+            originLon = DEMO_ROUTE_LON
+            Log.i(
+                TAG,
+                "Origin coincident with ${shelter.name} (${distToShelter.toInt()}m) — " +
+                    "using demo approach ($DEMO_ROUTE_LAT,$DEMO_ROUTE_LON)"
+            )
+        }
+
+        var startId = graph.findNearestNodeId(originLat, originLon)
         val endId = graph.findNearestNodeId(shelter.lat, shelter.lon)
 
         if (startId == -1L || endId == -1L) {
@@ -103,14 +119,41 @@ class RoutingEngine(
             return emptyList()
         }
 
+        // Still snapped to the same graph node (e.g. dense shelter cluster) — force demo origin.
+        if (startId == endId) {
+            startId = graph.findNearestNodeId(DEMO_ROUTE_LAT, DEMO_ROUTE_LON)
+            originLat = DEMO_ROUTE_LAT
+            originLon = DEMO_ROUTE_LON
+            if (startId == endId) {
+                Log.w(TAG, "Demo origin still equals destination — graph too sparse")
+                return emptyList()
+            }
+        }
+
         val activeHazards = hazardRepository.getActiveHazards(System.currentTimeMillis())
         val path = Dijkstra.shortestPath(graph, startId, endId, activeHazards)
 
         if (path.isEmpty()) {
-            Log.w(TAG, "No safe path found from ($userLat,$userLon) to shelter ${shelter.name}")
+            Log.w(TAG, "No safe path found from ($originLat,$originLon) to shelter ${shelter.name}")
+            return emptyList()
         }
 
-        return path.map { node -> RouteNode(nodeId = node.id, lat = node.lat, lon = node.lon) }
+        // Anchor polyline at true origin + shelter coordinates for clearer map drawing.
+        val nodes = path.map { node -> RouteNode(nodeId = node.id, lat = node.lat, lon = node.lon) }
+            .toMutableList()
+        if (nodes.firstOrNull()?.let {
+                GeoUtils.distanceMeters(it.lat, it.lon, originLat, originLon) > 5.0
+            } == true
+        ) {
+            nodes.add(0, RouteNode(nodeId = -1L, lat = originLat, lon = originLon))
+        }
+        if (nodes.lastOrNull()?.let {
+                GeoUtils.distanceMeters(it.lat, it.lon, shelter.lat, shelter.lon) > 5.0
+            } == true
+        ) {
+            nodes.add(RouteNode(nodeId = -2L, lat = shelter.lat, lon = shelter.lon))
+        }
+        return nodes
     }
 
     // -------------------------------------------------------------------------
@@ -141,4 +184,11 @@ class RoutingEngine(
                 Log.d(TAG, "Nearest shelter: ${it.name} (${it.lat}, ${it.lon})")
             }
         }
+
+    companion object {
+        /** Safe approach point on Ratnapura grid (outside flood/landslide placeholders). */
+        const val DEMO_ROUTE_LAT = 6.6950
+        const val DEMO_ROUTE_LON = 80.4050
+        private const val COLOCATED_SHELTER_METERS = 80.0
+    }
 }

@@ -3,10 +3,13 @@ package com.hades.safepath
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.Context
 import android.os.Build
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
+import org.osmdroid.config.Configuration as OsmdroidConfiguration
+import java.io.File
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -17,7 +20,24 @@ class SafePathApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        configureOsmdroidOffline()
         createNotificationChannel()
+    }
+
+    /**
+     * Point OsmDroid at internal storage before any MapView inflates,
+     * so the default provider never writes OSM 403 tiles to external cache.
+     */
+    private fun configureOsmdroidOffline() {
+        val base = File(filesDir, "osmdroid").also { it.mkdirs() }
+        val cache = File(base, "tiles").also { it.mkdirs() }
+        OsmdroidConfiguration.getInstance().apply {
+            load(this@SafePathApplication, getSharedPreferences("osmdroid", Context.MODE_PRIVATE))
+            userAgentValue = packageName
+            osmdroidBasePath = base
+            osmdroidTileCache = cache
+            isMapTileDownloaderFollowRedirects = false
+        }
     }
 
     override val workManagerConfiguration: Configuration

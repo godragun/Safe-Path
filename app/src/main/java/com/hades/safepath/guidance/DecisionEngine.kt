@@ -30,9 +30,10 @@ class DecisionEngine(
 
     private val TAG = "DecisionEngine"
 
-    // Default fallback coordinate — Ratnapura town centre (R4 criterion 6)
-    private val FALLBACK_LAT = 6.6831
-    private val FALLBACK_LON = 80.3988
+    // Default fallback — NE Ratnapura road-grid node (not shelter centre).
+    // Shelter coords (6.6831, 80.3988) make Dijkstra start==end → 1-node path.
+    private val FALLBACK_LAT = 6.6950
+    private val FALLBACK_LON = 80.4050
 
     /**
      * Processes a [DisasterEvent] and returns a complete [SafePathDecision].

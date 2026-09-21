@@ -2,6 +2,7 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/menu_settings"  android:title="Settings"/>
     <item android:id="@+id/menu_map"       android:title="Alert Map"/>
+    <item android:id="@+id/menu_node_dashboard" android:title="Node Dashboard"/>
     <item android:id="@+id/menu_signout"   android:title="Sign Out"/>
     <item android:id="@+id/menu_about"     android:title="About SafePath"/>
 </menu>

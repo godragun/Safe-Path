@@ -119,7 +119,7 @@ class OfflineMapInstrumentedTest {
 
     @Test
     fun zoomBand_matchesSriLankaPilotSpec() {
-        assertTrue(OfflineTileRepository.ZOOM_MIN == 8)
-        assertTrue(OfflineTileRepository.ZOOM_MAX == 16)
+        assertTrue(OfflineTileRepository.ZOOM_MIN == 6)
+        assertTrue(OfflineTileRepository.ZOOM_MAX == 12)
     }
 }

@@ -41,6 +41,18 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- Organic Maps deep-link visibility (Android 11+) -->
+    <queries>
+        <package android:name="app.organicmaps" />
+        <package android:name="app.organicmaps.beta" />
+        <package android:name="app.organicmaps.debug" />
+        <package android:name="app.organicmaps.web" />
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="om" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@drawable/ic_safepath_logo"

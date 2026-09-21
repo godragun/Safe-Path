@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Paint
 import android.location.Location
-import android.content.Context
 import android.os.Bundle
 import android.os.Looper
 import android.view.LayoutInflater
@@ -31,7 +30,6 @@ import com.hades.safepath.map.offline.OfflineMapLayerRepository
 import com.hades.safepath.map.offline.OfflineTileRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
-import org.osmdroid.config.Configuration
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
@@ -43,12 +41,8 @@ import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import javax.inject.Inject
 
 /**
- * Fully offline-capable evacuation map:
- * OsmDroid + optional local MBTiles/ZIP, GeoJSON hazard/road overlays,
- * Room shelters, Dijkstra route polyline, FusedLocation + LastLocationCache.
- *
- * Airplane Mode / no cellular: never crashes; falls back to last-known GPS
- * or Ratnapura pilot coordinates via [LastLocationCache].
+ * Dual-mode OsmDroid evacuation map — Online (OSM.de + OSRM) / Offline (MBTiles + Dijkstra).
+ * Routes stay inside SafePath; never launches Google Maps / Organic Maps / browser.
  */
 @AndroidEntryPoint
 class OfflineMapFragment : Fragment() {
@@ -59,13 +53,18 @@ class OfflineMapFragment : Fragment() {
     private val viewModel: OfflineMapViewModel by viewModels()
 
     @Inject lateinit var lastLocationCache: LastLocationCache
+    @Inject lateinit var tileRepository: OfflineTileRepository
 
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private var myLocationOverlay: MyLocationNewOverlay? = null
     private var routePolyline: Polyline? = null
+    private var routeHalo: Polyline? = null
     private val shelterMarkers = mutableListOf<Marker>()
     private val layerOverlays = mutableListOf<org.osmdroid.views.overlay.Overlay>()
     private var locationUpdatesActive = false
+    private var lastGps: GeoPoint? = null
+    private var offlineProviderReady = false
+    private var currentEffective: com.hades.safepath.map.mode.EffectiveMapMode? = null
 
     private val locationCallback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -90,9 +89,9 @@ class OfflineMapFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        val prefs = requireContext().getSharedPreferences("osmdroid", Context.MODE_PRIVATE)
-        Configuration.getInstance().load(requireContext(), prefs)
-        Configuration.getInstance().userAgentValue = requireContext().packageName
+        // Point OsmDroid at internal cache + empty-URL Mapnik BEFORE MapView inflates,
+        // otherwise the default provider hits osm.org and paints 403 "Access blocked" tiles.
+        tileRepository.configureCaches()
         _binding = FragmentOfflineMapBinding.inflate(inflater, container, false)
         return binding.root
     }
@@ -101,7 +100,7 @@ class OfflineMapFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
 
-        setupMapChrome()
+        setupOfflineMapView()
         observeViewModel()
         viewModel.initializeOfflineMap()
         requestUserLocation()
@@ -115,26 +114,293 @@ class OfflineMapFragment : Fragment() {
         binding.btnRouteHere.setOnClickListener {
             viewModel.selectedShelter.value?.shelter?.let { viewModel.routeToShelter(it) }
         }
+        binding.btnMyLocation.setOnClickListener {
+            centerOnUserLocation()
+        }
+        binding.btnMapMode.setOnClickListener {
+            viewModel.cycleMapMode()
+        }
+        binding.tvMapAttribution.setOnClickListener {
+            showAttributionDialog()
+        }
         binding.cardShelterDetail.setOnLongClickListener {
             viewModel.clearShelterSelection()
             true
         }
     }
 
-    private fun setupMapChrome() {
-        binding.mapView.setMultiTouchControls(true)
-        binding.mapView.zoomController.setVisibility(
-            CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT
-        )
-        binding.mapView.minZoomLevel = OfflineTileRepository.ZOOM_MIN.toDouble()
-        binding.mapView.maxZoomLevel = OfflineTileRepository.ZOOM_MAX.toDouble()
-        binding.mapView.controller.setZoom(11.0)
-        binding.mapView.controller.setCenter(SRI_LANKA_CENTER)
-        // Dark canvas so overlays remain readable without basemap tiles
-        binding.mapView.setBackgroundColor(Color.parseColor("#0B1220"))
-        // Hard offline: never open HTTP for tiles
-        binding.mapView.setUseDataConnection(false)
+    // -------------------------------------------------------------------------
+    // Offline MapView configuration
+    // -------------------------------------------------------------------------
+
+    private fun setupOfflineMapView() {
+        val map = binding.mapView
+        map.setMultiTouchControls(true)
+        map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.SHOW_AND_FADEOUT)
+        applyIslandViewport(map)
+        // Until archives finish copying, never request online Mapnik tiles
+        map.setTileSource(tileRepository.offlineOnlyTileSource())
+        map.setUseDataConnection(false)
+        map.overlayManager.tilesOverlay.isEnabled = false
+        map.setBackgroundColor(Color.parseColor("#E8EEF4"))
     }
+
+    private fun applyTileSetup(setup: OfflineTileRepository.TileSetup) {
+        offlineProviderReady = setup.hasLocalArchive && setup.offlineProvider != null
+        val mode = currentEffective
+            ?: viewModel.effectiveMode.value
+            ?: com.hades.safepath.map.mode.EffectiveMapMode.OFFLINE
+        applyEffectiveMode(mode)
+    }
+
+    private fun applyEffectiveMode(mode: com.hades.safepath.map.mode.EffectiveMapMode) {
+        val map = _binding?.mapView ?: return
+        if (!isAdded) return
+        val previous = currentEffective
+        currentEffective = mode
+        val cam = map.mapCenter
+        val zoom = map.zoomLevelDouble
+
+        try {
+            when (mode) {
+                com.hades.safepath.map.mode.EffectiveMapMode.ONLINE -> {
+                    val source = com.hades.safepath.map.tiles.OnlineTileSources.esriWorldStreet()
+                    // Must use SafePathRegisterReceiver — MapTileProviderBasic(Context)
+                    // crashes on API 34+ (missing RECEIVER_NOT_EXPORTED).
+                    val onlineProvider = com.hades.safepath.map.offline.SafePathOnlineTileProviders
+                        .create(requireContext(), source)
+                    map.setTileProvider(onlineProvider)
+                    map.setTileSource(source)
+                    map.setUseDataConnection(true)
+                    map.overlayManager.tilesOverlay.isEnabled = true
+                    map.minZoomLevel = 5.0
+                    map.maxZoomLevel = 19.0
+                    map.setScrollableAreaLimitDouble(
+                        OfflineTileRepository.sriLankaBoundingBox()
+                    )
+                    binding.tvMapAttribution.text =
+                        com.hades.safepath.map.tiles.OnlineTileSources.ATTRIBUTION_ONLINE
+                    map.setBackgroundColor(Color.parseColor("#E8EEF4"))
+                    android.util.Log.i("OfflineMapFragment", "[MAP] Mode = ONLINE")
+                }
+                com.hades.safepath.map.mode.EffectiveMapMode.OFFLINE -> {
+                    val setup = viewModel.tileSetup.value
+                    if (setup?.hasLocalArchive == true && setup.offlineProvider != null) {
+                        val provider = setup.offlineProvider
+                        provider.setTileSource(setup.tileSource)
+                        provider.setUseDataConnection(false)
+                        map.setTileProvider(provider)
+                        map.setTileSource(setup.tileSource)
+                        map.setUseDataConnection(false)
+                        map.overlayManager.tilesOverlay.isEnabled = true
+                        if (previous == com.hades.safepath.map.mode.EffectiveMapMode.ONLINE) {
+                            runCatching { provider.clearTileCache() }
+                        }
+                    } else {
+                        map.setTileSource(tileRepository.offlineOnlyTileSource())
+                        map.setUseDataConnection(false)
+                        map.overlayManager.tilesOverlay.isEnabled = false
+                    }
+                    map.minZoomLevel = OfflineTileRepository.ZOOM_MIN.toDouble()
+                    map.maxZoomLevel = (OfflineTileRepository.ZOOM_MAX + 2).toDouble()
+                    map.setScrollableAreaLimitDouble(OfflineTileRepository.sriLankaBoundingBox())
+                    binding.tvMapAttribution.text =
+                        com.hades.safepath.map.tiles.OnlineTileSources.ATTRIBUTION_OFFLINE
+                    map.setBackgroundColor(Color.parseColor("#E8EEF4"))
+                    android.util.Log.i("OfflineMapFragment", "[MAP] Mode = OFFLINE")
+                }
+            }
+            if (cam != null) {
+                val zMin = map.minZoomLevel
+                val zMax = map.maxZoomLevel
+                val safeZoom = when {
+                    zMax < zMin -> zMin
+                    else -> zoom.coerceIn(zMin, zMax)
+                }
+                map.controller.setCenter(cam)
+                map.controller.setZoom(safeZoom)
+            }
+            map.invalidate()
+        } catch (t: Throwable) {
+            android.util.Log.e("OfflineMapFragment", "[MAP] applyEffectiveMode failed mode=$mode", t)
+            runCatching {
+                map.setUseDataConnection(false)
+                map.overlayManager.tilesOverlay.isEnabled = false
+                binding.tvMapStatus.text = "Map tiles error — showing overlays only"
+            }
+        }
+    }
+
+    private fun showAttributionDialog() {
+        androidx.appcompat.app.AlertDialog.Builder(requireContext())
+            .setTitle("Map data & attribution")
+            .setMessage(
+                "© OpenStreetMap contributors (ODbL)\n" +
+                    "Online tiles: Esri World Street Map\n" +
+                    "Online routing: OSRM (router.project-osrm.org)\n" +
+                    "Offline basemap: SafePath Sri Lanka MBTiles (OSM)\n" +
+                    "Offline routing: SafePath hazard-aware Dijkstra\n\n" +
+                    "Routes are drawn inside SafePath — Google Maps / Organic Maps / browsers are not opened."
+            )
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
+    }
+
+    /** Full-island start view + pan clamp to Sri Lanka (offline). */
+    private fun applyIslandViewport(map: org.osmdroid.views.MapView) {
+        map.minZoomLevel = OfflineTileRepository.ZOOM_MIN.toDouble()
+        map.maxZoomLevel = (OfflineTileRepository.ZOOM_MAX + 2).toDouble()
+        map.setScrollableAreaLimitDouble(OfflineTileRepository.sriLankaBoundingBox())
+        map.controller.setZoom(OfflineTileRepository.DEFAULT_ISLAND_ZOOM)
+        map.controller.setCenter(
+            GeoPoint(OfflineTileRepository.SL_CENTER_LAT, OfflineTileRepository.SL_CENTER_LON)
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // GPS — MyLocationNewOverlay (hardware GPS, works offline / airplane)
+    // -------------------------------------------------------------------------
+
+    private fun enableMyLocationOverlay() {
+        if (myLocationOverlay != null) return
+        val provider = GpsMyLocationProvider(requireContext())
+        myLocationOverlay = MyLocationNewOverlay(provider, binding.mapView).also { overlay ->
+            overlay.enableMyLocation()
+            overlay.enableFollowLocation()
+            overlay.isDrawAccuracyEnabled = true
+            binding.mapView.overlays.add(overlay)
+        }
+        binding.mapView.invalidate()
+    }
+
+    private fun centerOnUserLocation() {
+        val point = lastGps
+            ?: myLocationOverlay?.myLocation
+            ?: GeoPoint(OfflineMapViewModel.PILOT_LAT, OfflineMapViewModel.PILOT_LON)
+        myLocationOverlay?.enableFollowLocation()
+        binding.mapView.controller.animateTo(point, 14.0, 600L)
+    }
+
+    private fun requestUserLocation() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
+            viewModel.onUserLocation(lat, lon)
+            lastGps = GeoPoint(lat, lon)
+        }
+
+        if (ContextCompat.checkSelfPermission(
+                requireContext(), Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            enableMyLocationOverlay()
+            startLocationUpdates()
+        } else {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startLocationUpdates() {
+        if (locationUpdatesActive) return
+        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+            .addOnSuccessListener { loc ->
+                if (loc != null) onFreshLocation(loc) else applyCachedOrFallbackLocation()
+            }
+            .addOnFailureListener { applyCachedOrFallbackLocation() }
+
+        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 4_000L)
+            .setMinUpdateIntervalMillis(2_000L)
+            .setWaitForAccurateLocation(false)
+            .build()
+
+        runCatching {
+            fusedLocationClient.requestLocationUpdates(
+                request,
+                locationCallback,
+                Looper.getMainLooper()
+            )
+            locationUpdatesActive = true
+        }.onFailure { applyCachedOrFallbackLocation() }
+    }
+
+    private fun stopLocationUpdates() {
+        if (!locationUpdatesActive) return
+        runCatching { fusedLocationClient.removeLocationUpdates(locationCallback) }
+        locationUpdatesActive = false
+    }
+
+    private fun onFreshLocation(loc: Location) {
+        lastLocationCache.save(loc.latitude, loc.longitude)
+        lastGps = GeoPoint(loc.latitude, loc.longitude)
+        viewModel.onUserLocation(loc.latitude, loc.longitude)
+    }
+
+    private fun applyCachedOrFallbackLocation() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
+            lastGps = GeoPoint(lat, lon)
+            viewModel.onUserLocation(lat, lon)
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Route drawing — Dijkstra → green polyline
+    // -------------------------------------------------------------------------
+
+    /**
+     * Thick SafePath-red evacuation polyline (halo + core). Fits camera to route.
+     */
+    fun drawEvacuationRoute(routePoints: List<GeoPoint>, isDirectFallback: Boolean = false) {
+        val map = _binding?.mapView ?: return
+        routeHalo?.let { map.overlays.remove(it) }
+        routePolyline?.let { map.overlays.remove(it) }
+        routeHalo = null
+        routePolyline = null
+
+        if (routePoints.size < 2) {
+            binding.cardRouteInfo.isVisible = false
+            map.invalidate()
+            return
+        }
+
+        val coreColor = if (isDirectFallback) {
+            Color.argb(200, 156, 163, 175) // muted gray = not a road route
+        } else {
+            Color.argb(230, 220, 38, 38) // SafePath red
+        }
+
+        val halo = Polyline(map).apply {
+            outlinePaint.color = Color.argb(160, 255, 255, 255)
+            outlinePaint.strokeWidth = 26f
+            outlinePaint.strokeCap = Paint.Cap.ROUND
+            outlinePaint.strokeJoin = Paint.Join.ROUND
+            outlinePaint.isAntiAlias = true
+            setPoints(ArrayList(routePoints))
+        }
+        val line = Polyline(map).apply {
+            outlinePaint.color = coreColor
+            outlinePaint.strokeWidth = 14f
+            outlinePaint.strokeCap = Paint.Cap.ROUND
+            outlinePaint.strokeJoin = Paint.Join.ROUND
+            outlinePaint.isAntiAlias = true
+            setPoints(ArrayList(routePoints))
+        }
+        routeHalo = halo
+        routePolyline = line
+        map.overlays.add(halo)
+        map.overlays.add(line)
+
+        runCatching {
+            map.zoomToBoundingBox(BoundingBox.fromGeoPoints(routePoints), true, 120)
+        }.onFailure {
+            map.controller.animateTo(routePoints.first(), 15.0, 500L)
+        }
+        map.invalidate()
+    }
+
+    // -------------------------------------------------------------------------
+    // Overlays (hazards / shelters) — still offline GeoJSON
+    // -------------------------------------------------------------------------
 
     private fun observeViewModel() {
         viewModel.status.observe(viewLifecycleOwner) { binding.tvMapStatus.text = it }
@@ -153,8 +419,41 @@ class OfflineMapFragment : Fragment() {
             drawShelters(items)
         }
 
-        viewModel.route.observe(viewLifecycleOwner) { nodes ->
-            drawRoute(nodes.map { GeoPoint(it.lat, it.lon) })
+        viewModel.route.observe(viewLifecycleOwner) { result ->
+            if (result == null) {
+                drawEvacuationRoute(emptyList())
+                binding.cardRouteInfo.isVisible = false
+                return@observe
+            }
+            val pts = result.points.map { GeoPoint(it.lat, it.lon) }
+            drawEvacuationRoute(pts, result.isDirectFallback)
+            binding.cardRouteInfo.isVisible = true
+            val km = result.distanceMeters / 1000.0
+            val eta = result.durationSeconds?.let {
+                " · ~${(it / 60).toInt().coerceAtLeast(1)} min"
+            }.orEmpty()
+            val note = result.message?.let { "\n$it" }.orEmpty()
+            binding.tvRouteSummary.text =
+                "${"%.1f".format(km)} km$eta · ${result.providerLabel} · ${result.nodeCount} pts$note"
+        }
+
+        viewModel.effectiveMode.observe(viewLifecycleOwner) { mode ->
+            mode ?: return@observe
+            applyEffectiveMode(mode)
+        }
+
+        viewModel.mapModePreference.observe(viewLifecycleOwner) { pref ->
+            pref ?: return@observe
+            binding.btnMapMode.text = when (pref) {
+                com.hades.safepath.map.mode.MapMode.AUTO -> "● AUTO"
+                com.hades.safepath.map.mode.MapMode.ONLINE -> "● ONLINE"
+                com.hades.safepath.map.mode.MapMode.OFFLINE -> "● OFFLINE"
+            }
+        }
+
+        viewModel.modeHint.observe(viewLifecycleOwner) { hint ->
+            binding.tvModeHint.isVisible = !hint.isNullOrBlank()
+            binding.tvModeHint.text = hint.orEmpty()
         }
 
         viewModel.selectedShelter.observe(viewLifecycleOwner) { item ->
@@ -178,18 +477,10 @@ class OfflineMapFragment : Fragment() {
                 "Contact: unavailable offline"
             }
         }
-    }
 
-    private fun applyTileSetup(setup: OfflineTileRepository.TileSetup) {
-        val map = binding.mapView
-        map.setUseDataConnection(false)
-        if (setup.hasLocalArchive && setup.offlineProvider != null) {
-            map.tileProvider = setup.offlineProvider
-            map.setTileSource(setup.tileSource)
+        viewModel.focusPilotArea.observe(viewLifecycleOwner) { focus ->
+            if (focus == true) zoomToPilotContent()
         }
-        // No archive → keep dark canvas + GeoJSON vector basemap (roads/hazards).
-        // Do NOT attach MAPNIK — that would attempt CDN fetches.
-        map.invalidate()
     }
 
     private fun drawStaticLayers(pack: OfflineMapLayerRepository.OverlayPack) {
@@ -199,13 +490,12 @@ class OfflineMapFragment : Fragment() {
 
         pack.roads.forEach { road ->
             val line = Polyline(map).apply {
-                outlinePaint.color = Color.parseColor("#9CA3AF")
-                outlinePaint.strokeWidth = 4f
-                outlinePaint.style = Paint.Style.STROKE
+                outlinePaint.color = Color.parseColor("#559CA3AF")
+                outlinePaint.strokeWidth = 3f
                 setPoints(road.points)
             }
             layerOverlays += line
-            map.overlays.add(0, line)
+            map.overlays.add(line)
         }
 
         pack.floodZones.forEach { zone ->
@@ -236,13 +526,13 @@ class OfflineMapFragment : Fragment() {
             }
         }
         map.invalidate()
+        zoomToPilotContent()
     }
 
     private fun drawShelters(items: List<ShelterMapItem>) {
         val map = binding.mapView
         shelterMarkers.forEach { map.overlays.remove(it) }
         shelterMarkers.clear()
-
         val greenIcon = ContextCompat.getDrawable(requireContext(), R.drawable.ic_shelter_marker)
 
         items.forEach { item ->
@@ -262,117 +552,33 @@ class OfflineMapFragment : Fragment() {
             map.overlays.add(marker)
         }
         map.invalidate()
+        if (items.isNotEmpty()) zoomToPilotContent()
     }
 
-    private fun drawRoute(points: List<GeoPoint>) {
-        val map = binding.mapView
-        routePolyline?.let { map.overlays.remove(it) }
-        if (points.size < 2) {
-            routePolyline = null
-            map.invalidate()
+    private fun zoomToPilotContent() {
+        val map = _binding?.mapView ?: return
+        val points = mutableListOf<GeoPoint>()
+        layerOverlays.forEach { overlay ->
+            when (overlay) {
+                is Polyline -> points += overlay.actualPoints
+                is Polygon -> points += overlay.actualPoints
+            }
+        }
+        shelterMarkers.forEach { points += it.position }
+        if (points.isEmpty()) {
+            applyIslandViewport(map)
             return
         }
-        val line = Polyline(map).apply {
-            outlinePaint.color = Color.parseColor("#00C853")
-            outlinePaint.strokeWidth = 14f
-            setPoints(points)
-        }
-        routePolyline = line
-        map.overlays.add(line)
         runCatching {
-            val box = BoundingBox.fromGeoPoints(points)
-            map.zoomToBoundingBox(box, true, 80)
+            map.zoomToBoundingBox(BoundingBox.fromGeoPoints(points), true, 72)
         }.onFailure {
-            map.controller.animateTo(points.first())
-        }
-        map.invalidate()
-    }
-
-    private fun requestUserLocation() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
-            viewModel.onUserLocation(lat, lon)
-            binding.mapView.controller.setCenter(GeoPoint(lat, lon))
-            binding.mapView.controller.setZoom(13.0)
-        }
-
-        if (ContextCompat.checkSelfPermission(
-                requireContext(), Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
-            enableMyLocationOverlay()
-            startLocationUpdates()
-        } else {
-            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            applyIslandViewport(map)
         }
     }
 
-    private fun enableMyLocationOverlay() {
-        if (myLocationOverlay == null) {
-            myLocationOverlay = MyLocationNewOverlay(
-                GpsMyLocationProvider(requireContext()),
-                binding.mapView
-            ).also {
-                it.enableMyLocation()
-                it.enableFollowLocation()
-                // Accuracy ring around the position puck
-                it.isDrawAccuracyEnabled = true
-                binding.mapView.overlays.add(it)
-            }
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun startLocationUpdates() {
-        if (locationUpdatesActive) return
-        // One-shot first (works better when GPS is cold / airplane with last fix)
-        fusedLocationClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-            .addOnSuccessListener { loc ->
-                if (loc != null) onFreshLocation(loc) else applyCachedOrFallbackLocation()
-            }
-            .addOnFailureListener { applyCachedOrFallbackLocation() }
-
-        val request = LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 5_000L)
-            .setMinUpdateIntervalMillis(2_000L)
-            .setWaitForAccurateLocation(false)
-            .build()
-
-        runCatching {
-            fusedLocationClient.requestLocationUpdates(
-                request,
-                locationCallback,
-                Looper.getMainLooper()
-            )
-            locationUpdatesActive = true
-        }.onFailure {
-            // Airplane Mode / Play Services unavailable — cache fallback already applied
-            applyCachedOrFallbackLocation()
-        }
-    }
-
-    private fun stopLocationUpdates() {
-        if (!locationUpdatesActive) return
-        runCatching { fusedLocationClient.removeLocationUpdates(locationCallback) }
-        locationUpdatesActive = false
-    }
-
-    private fun onFreshLocation(loc: Location) {
-        lastLocationCache.save(loc.latitude, loc.longitude)
-        viewModel.onUserLocation(loc.latitude, loc.longitude)
-        _binding?.mapView?.controller?.animateTo(
-            GeoPoint(loc.latitude, loc.longitude),
-            14.0,
-            800L
-        )
-    }
-
-    private fun applyCachedOrFallbackLocation() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            val (lat, lon) = lastLocationCache.getLastKnownCoordinates()
-            viewModel.onUserLocation(lat, lon)
-            _binding?.mapView?.controller?.animateTo(GeoPoint(lat, lon), 13.0, 800L)
-        }
-    }
+    // -------------------------------------------------------------------------
+    // Lifecycle
+    // -------------------------------------------------------------------------
 
     override fun onResume() {
         super.onResume()
@@ -400,9 +606,5 @@ class OfflineMapFragment : Fragment() {
         _binding?.mapView?.onDetach()
         _binding = null
         super.onDestroyView()
-    }
-
-    companion object {
-        private val SRI_LANKA_CENTER = GeoPoint(7.8731, 80.7718)
     }
 }
