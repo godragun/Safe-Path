@@ -52,17 +52,17 @@ object DatabaseSeeder {
 
         val shelters = listOf(
             // Ratnapura district
-            Shelter(1L, "Ratnapura Central School", "Ratnapura", 6.6831, 80.3988, 500, true),
-            Shelter(2L, "Ratnapura District Hospital", "Ratnapura", 6.6824, 80.3972, 300, true),
-            Shelter(3L, "Ratnapura Divisional Secretariat", "Ratnapura", 6.6841, 80.3994, 200, true),
+            Shelter(1L, "Ratnapura Central School", "Ratnapura", 6.6831, 80.3988, 500, true, "045-222-2100"),
+            Shelter(2L, "Ratnapura District Hospital", "Ratnapura", 6.6824, 80.3972, 300, true, "045-222-2261"),
+            Shelter(3L, "Ratnapura Divisional Secretariat", "Ratnapura", 6.6841, 80.3994, 200, true, "045-222-2275"),
             // Kegalle district
-            Shelter(4L, "Kegalle Central College", "Kegalle", 7.2513, 80.3464, 450, true),
-            Shelter(5L, "Kegalle District Hospital", "Kegalle", 7.2530, 80.3450, 350, true),
-            Shelter(6L, "Kegalle Divisional Secretariat", "Kegalle", 7.2500, 80.3480, 200, true),
+            Shelter(4L, "Kegalle Central College", "Kegalle", 7.2513, 80.3464, 450, true, "035-222-2201"),
+            Shelter(5L, "Kegalle District Hospital", "Kegalle", 7.2530, 80.3450, 350, true, "035-222-2261"),
+            Shelter(6L, "Kegalle Divisional Secretariat", "Kegalle", 7.2500, 80.3480, 200, true, "035-222-2275"),
             // Kalutara district
-            Shelter(7L, "Kalutara North School", "Kalutara", 6.5854, 79.9607, 400, true),
-            Shelter(8L, "Kalutara District Hospital", "Kalutara", 6.5840, 79.9590, 300, true),
-            Shelter(9L, "Kalutara Divisional Secretariat", "Kalutara", 6.5870, 79.9620, 200, true)
+            Shelter(7L, "Kalutara North School", "Kalutara", 6.5854, 79.9607, 400, true, "034-222-2100"),
+            Shelter(8L, "Kalutara District Hospital", "Kalutara", 6.5840, 79.9590, 300, true, "034-222-2261"),
+            Shelter(9L, "Kalutara Divisional Secretariat", "Kalutara", 6.5870, 79.9620, 200, true, "034-222-2275")
         )
 
         dao.insertAll(shelters)

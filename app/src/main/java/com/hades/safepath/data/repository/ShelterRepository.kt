@@ -12,6 +12,10 @@ class ShelterRepository @Inject constructor(private val shelterDao: ShelterDao) 
         shelterDao.getAllShelters()
     }
 
+    suspend fun getAllActiveShelters(): List<Shelter> = withContext(Dispatchers.IO) {
+        shelterDao.getAllActiveShelters()
+    }
+
     suspend fun getSheltersByDistrict(district: String): List<Shelter> = withContext(Dispatchers.IO) {
         shelterDao.getSheltersByDistrict(district)
     }

@@ -1,18 +1,157 @@
 {
   "type": "FeatureCollection",
+  "note": "Pilot road network for Ratnapura / Kegalle / Kalutara — LineString edges for Dijkstra. Replace with OSM extract for production.",
   "features": [
     {
       "type": "Feature",
+      "properties": { "id": "rat_grid_ns_1", "name": "Ratnapura N-S A" },
       "geometry": {
         "type": "LineString",
         "coordinates": [
-          [80.6337, 7.2906],
-          [80.6437, 7.3006]
+          [80.3900, 6.6700], [80.3900, 6.6750], [80.3900, 6.6800],
+          [80.3900, 6.6850], [80.3900, 6.6900], [80.3900, 6.6950]
         ]
-      },
-      "properties": {
-        "id": "mock_road_1",
-        "name": "Mock Road"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "rat_grid_ns_2", "name": "Ratnapura N-S B" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3988, 6.6700], [80.3988, 6.6750], [80.3988, 6.6800],
+          [80.3988, 6.6831], [80.3988, 6.6900], [80.3988, 6.6950]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "rat_grid_ns_3", "name": "Ratnapura N-S C" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.4050, 6.6700], [80.4050, 6.6750], [80.4050, 6.6800],
+          [80.4050, 6.6850], [80.4050, 6.6900], [80.4050, 6.6950]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "rat_grid_ew_1", "name": "Ratnapura E-W A" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3900, 6.6750], [80.3940, 6.6750], [80.3988, 6.6750],
+          [80.4020, 6.6750], [80.4050, 6.6750]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "rat_grid_ew_2", "name": "Ratnapura E-W B" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3900, 6.6831], [80.3940, 6.6831], [80.3988, 6.6831],
+          [80.4020, 6.6831], [80.4050, 6.6831]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "rat_grid_ew_3", "name": "Ratnapura E-W C" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3900, 6.6900], [80.3940, 6.6900], [80.3988, 6.6900],
+          [80.4020, 6.6900], [80.4050, 6.6900]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "keg_grid_ns", "name": "Kegalle N-S" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3400, 7.2400], [80.3400, 7.2450], [80.3400, 7.2513],
+          [80.3400, 7.2550], [80.3400, 7.2600]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "keg_grid_ns_2", "name": "Kegalle N-S B" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3464, 7.2400], [80.3464, 7.2450], [80.3464, 7.2513],
+          [80.3464, 7.2550], [80.3464, 7.2600]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "keg_grid_ew", "name": "Kegalle E-W" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3400, 7.2513], [80.3430, 7.2513], [80.3464, 7.2513],
+          [80.3500, 7.2513], [80.3550, 7.2513]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "kal_grid_ns", "name": "Kalutara N-S" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [79.9550, 6.5750], [79.9550, 6.5800], [79.9550, 6.5854],
+          [79.9550, 6.5900], [79.9550, 6.5950]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "kal_grid_ns_2", "name": "Kalutara N-S B" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [79.9607, 6.5750], [79.9607, 6.5800], [79.9607, 6.5854],
+          [79.9607, 6.5900], [79.9607, 6.5950]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "kal_grid_ew", "name": "Kalutara E-W" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [79.9550, 6.5854], [79.9580, 6.5854], [79.9607, 6.5854],
+          [79.9650, 6.5854], [79.9700, 6.5854]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "connector_rat_keg", "name": "A4 corridor (simplified)" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3988, 6.6950], [80.3800, 6.9000], [80.3600, 7.1000], [80.3464, 7.2400]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": { "id": "connector_rat_kal", "name": "Coastal approach (simplified)" },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [80.3900, 6.6700], [80.2000, 6.6300], [80.0500, 6.6000], [79.9607, 6.5854]
+        ]
       }
     }
   ]

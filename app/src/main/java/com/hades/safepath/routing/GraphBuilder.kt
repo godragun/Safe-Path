@@ -6,8 +6,10 @@ import org.json.JSONArray
 /**
  * Builds a [RoadGraph] from GeoJSON feature arrays.
  *
- * Road network features must be LineString geometry.
- * Hazard zones (flood and landslide) are used to flag edges as [Edge.isHazardous].
+ * Road network features must be LineString or MultiLineString geometry.
+ * Hazard zones (flood and landslide) flag edges as [Edge.isHazardous]
+ * when either endpoint **or the edge midpoint** intersects a hazard polygon
+ * (infinite / skip cost in Dijkstra).
  */
 object GraphBuilder {
 
@@ -26,7 +28,7 @@ object GraphBuilder {
     /**
      * Builds a [RoadGraph] from GeoJSON feature arrays.
      *
-     * @param roadFeatures      Features array from road_network.geojson (LineString only).
+     * @param roadFeatures      Features array from road_network.geojson.
      * @param floodFeatures     Features array from flood_zones.geojson.
      * @param landslideFeatures Features array from landslide_zones.geojson.
      * @return A fully populated [RoadGraph] with hazard flags set.
@@ -55,62 +57,34 @@ object GraphBuilder {
                 continue
             }
 
-            val type = geometry.optString("type")
-            if (type != "LineString") {
-                Log.d(TAG, "Feature $i is $type (not LineString) — skipping")
-                skippedFeatures++
-                continue
-            }
-
-            val coords = geometry.optJSONArray("coordinates")
-            if (coords == null) {
-                Log.w(TAG, "Feature $i LineString has no coordinates — skipping")
-                skippedFeatures++
-                continue
-            }
-
-            // Process consecutive coordinate pairs as edges
-            for (j in 0 until coords.length() - 1) {
-                val fromCoord = coords.optJSONArray(j) ?: continue
-                val toCoord = coords.optJSONArray(j + 1) ?: continue
-
-                // GeoJSON coordinates are [lon, lat]
-                val fromLon = fromCoord.optDouble(0, Double.NaN)
-                val fromLat = fromCoord.optDouble(1, Double.NaN)
-                val toLon = toCoord.optDouble(0, Double.NaN)
-                val toLat = toCoord.optDouble(1, Double.NaN)
-
-                if (fromLat.isNaN() || fromLon.isNaN() || toLat.isNaN() || toLon.isNaN()) {
-                    Log.w(TAG, "Feature $i coord $j has NaN values — skipping edge")
-                    continue
+            when (geometry.optString("type")) {
+                "LineString" -> {
+                    val coords = geometry.optJSONArray("coordinates")
+                    if (coords == null) {
+                        skippedFeatures++
+                        continue
+                    }
+                    val added = addLineEdges(graph, coords, floodFeatures, landslideFeatures)
+                    edgeCount += added.first
+                    hazardousCount += added.second
                 }
-
-                val fromId = coordToId(fromLat, fromLon)
-                val toId = coordToId(toLat, toLon)
-
-                graph.addNode(Node(fromId, fromLat, fromLon))
-                graph.addNode(Node(toId, toLat, toLon))
-
-                val weight = GeoUtils.distanceMeters(fromLat, fromLon, toLat, toLon)
-
-                // Edge is hazardous if either endpoint falls in a hazard zone
-                val hazardous =
-                    GeoUtils.isPointInFloodZone(fromLat, fromLon, floodFeatures) ||
-                    GeoUtils.isPointInFloodZone(toLat, toLon, floodFeatures) ||
-                    GeoUtils.isPointInLandslideZone(fromLat, fromLon, landslideFeatures) ||
-                    GeoUtils.isPointInLandslideZone(toLat, toLon, landslideFeatures)
-
-                graph.addEdge(
-                    Edge(
-                        fromId = fromId,
-                        toId = toId,
-                        weightMeters = weight,
-                        isHazardous = hazardous
-                    )
-                )
-
-                edgeCount++
-                if (hazardous) hazardousCount++
+                "MultiLineString" -> {
+                    val multi = geometry.optJSONArray("coordinates")
+                    if (multi == null) {
+                        skippedFeatures++
+                        continue
+                    }
+                    for (l in 0 until multi.length()) {
+                        val line = multi.optJSONArray(l) ?: continue
+                        val added = addLineEdges(graph, line, floodFeatures, landslideFeatures)
+                        edgeCount += added.first
+                        hazardousCount += added.second
+                    }
+                }
+                else -> {
+                    Log.d(TAG, "Feature $i is ${geometry.optString("type")} — skipping")
+                    skippedFeatures++
+                }
             }
         }
 
@@ -121,5 +95,66 @@ object GraphBuilder {
         )
 
         return graph
+    }
+
+    /**
+     * @return Pair(edgeCount, hazardousCount) for the LineString segment.
+     */
+    private fun addLineEdges(
+        graph: RoadGraph,
+        coords: JSONArray,
+        floodFeatures: JSONArray,
+        landslideFeatures: JSONArray
+    ): Pair<Int, Int> {
+        var edgeCount = 0
+        var hazardousCount = 0
+
+        for (j in 0 until coords.length() - 1) {
+            val fromCoord = coords.optJSONArray(j) ?: continue
+            val toCoord = coords.optJSONArray(j + 1) ?: continue
+
+            // GeoJSON coordinates are [lon, lat]
+            val fromLon = fromCoord.optDouble(0, Double.NaN)
+            val fromLat = fromCoord.optDouble(1, Double.NaN)
+            val toLon = toCoord.optDouble(0, Double.NaN)
+            val toLat = toCoord.optDouble(1, Double.NaN)
+
+            if (fromLat.isNaN() || fromLon.isNaN() || toLat.isNaN() || toLon.isNaN()) {
+                continue
+            }
+
+            val fromId = coordToId(fromLat, fromLon)
+            val toId = coordToId(toLat, toLon)
+
+            graph.addNode(Node(fromId, fromLat, fromLon))
+            graph.addNode(Node(toId, toLat, toLon))
+
+            val weight = GeoUtils.distanceMeters(fromLat, fromLon, toLat, toLon)
+            val midLat = (fromLat + toLat) / 2.0
+            val midLon = (fromLon + toLon) / 2.0
+
+            // Infinite-cost flag if endpoints OR midpoint intersect hazard polygons
+            val hazardous =
+                GeoUtils.isPointInFloodZone(fromLat, fromLon, floodFeatures) ||
+                    GeoUtils.isPointInFloodZone(toLat, toLon, floodFeatures) ||
+                    GeoUtils.isPointInFloodZone(midLat, midLon, floodFeatures) ||
+                    GeoUtils.isPointInLandslideZone(fromLat, fromLon, landslideFeatures) ||
+                    GeoUtils.isPointInLandslideZone(toLat, toLon, landslideFeatures) ||
+                    GeoUtils.isPointInLandslideZone(midLat, midLon, landslideFeatures)
+
+            graph.addEdge(
+                Edge(
+                    fromId = fromId,
+                    toId = toId,
+                    weightMeters = weight,
+                    isHazardous = hazardous
+                )
+            )
+
+            edgeCount++
+            if (hazardous) hazardousCount++
+        }
+
+        return edgeCount to hazardousCount
     }
 }

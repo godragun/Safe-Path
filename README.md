@@ -36,8 +36,8 @@ Core survival tools work without mobile data. When online, SafePath adds verific
 | Ask SafePath AI (Q&A) | Working | Gemini answers cached in Room for offline reuse |
 | Survival library | Working | Fully offline guides from Room / assets |
 | Home dashboard | Working | Status, alerts, Family Circle, AI entry, map CTA |
-| Evacuation map | Partial | Leaflet WebView + shelters/alerts; **needs internet for map tiles** today |
-| Offline tile archives | Planned | `assets/tiles/` placeholder for OsmDroid ZIPs |
+| Evacuation map | Working | OsmDroid offline map + GeoJSON hazards + Dijkstra route |
+| Offline tile archives | Optional | Bundle `.mbtiles`/OsmDroid `.zip` under `assets/tiles/` — see [docs/OFFLINE_MAP.md](docs/OFFLINE_MAP.md) |
 | Community online chat | Working | Supabase realtime when online |
 | Mesh Notes (P2P) | Working | Nearby Connections + Room + cloud sync when back online |
 | Report emergency alert | Working | Polished sheet with vector icons (no emojis) |
@@ -67,10 +67,15 @@ Core survival tools work without mobile data. When online, SafePath adds verific
 - **Ask SafePath AI** from Home — flood / landslide / pack / first-aid Q&A with offline cache  
 
 ### Maps & routing
-- Evacuation map (Leaflet in WebView) with user location, shelters, alerts  
-- Dijkstra routing engine + Room-seeded shelters (on-device)  
-- Home Sri Lanka silhouette is a lightweight **ImageView** (no WebView lag)  
-- True offline basemap tiles: place OsmDroid archives under `app/src/main/assets/tiles/` (see README there)
+- **Offline Evacuation Map** (`OfflineMapFragment`) — OsmDroid native map, zero CDN tile fetches  
+- Local GeoJSON overlays: flood (`#40007BFF`), landslide (`#40DC3545`), road network (gray)  
+- Room-seeded verified shelters with green markers, distance, capacity & contact bottom sheet  
+- Hazard-aware Dijkstra polyline (`#00C853`) to nearest / selected shelter  
+- Optional basemap: place OsmDroid archives under `app/src/main/assets/tiles/` (zoom 8–16)  
+- GPS via FusedLocationProvider + `LastLocationCache` (Airplane Mode safe)  
+- Without tile archives the map stays offline and uses vector overlays as the basemap  
+- Home Sri Lanka silhouette WebView for the alert card  
+- Tile packaging guide: [docs/OFFLINE_MAP.md](docs/OFFLINE_MAP.md) · [assets/tiles/README.txt](app/src/main/assets/tiles/README.txt)
 
 ### Survival
 - Offline survival library and step-by-step guides  
@@ -188,7 +193,7 @@ Or a root `.env` with the same keys (gitignored).
 - **Phone OTP fails:** Enable Phone provider + Twilio; see [supabase/PHONE_AUTH_SETUP.md](supabase/PHONE_AUTH_SETUP.md).  
 - **AI Q&A / pack fails:** Set a valid `GEMINI_API_KEY`; answers/packs still fall back or use cache when offline.  
 - **Report alert crashed (old builds):** Fixed — invalid vector path in disaster icons; update to latest.  
-- **Map blank offline:** Current Leaflet tiles need network; bundle OsmDroid tiles under `assets/tiles/` for true offline basemaps.  
+- **Map blank offline:** Bundle OsmDroid `.mbtiles` / `.zip` under `assets/tiles/` (see README there). Without archives, roads + hazard polygons still render offline.  
 - **Mesh Notes no peers:** Use two real devices, grant Nearby/Bluetooth/location permissions, keep Bluetooth on.  
 
 ---

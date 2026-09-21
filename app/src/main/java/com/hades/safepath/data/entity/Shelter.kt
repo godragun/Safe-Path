@@ -12,5 +12,7 @@ data class Shelter(
     val lat: Double,
     val lon: Double,
     val capacityPersons: Int,
-    val isVerified: Boolean
+    val isVerified: Boolean,
+    /** Local emergency contact — shown on map bottom sheet; never requires network. */
+    val contactPhone: String = ""
 )

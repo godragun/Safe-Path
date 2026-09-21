@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
         com.hades.safepath.data.entity.HazardEvent::class,
         com.hades.safepath.data.entity.HazardNodeEntity::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = false
 )
 abstract class SafePathDatabase : RoomDatabase() {

@@ -13,6 +13,9 @@ interface ShelterDao {
     @Query("SELECT * FROM shelters")
     suspend fun getAllShelters(): List<Shelter>
 
+    @Query("SELECT * FROM shelters WHERE isVerified = 1")
+    suspend fun getAllActiveShelters(): List<Shelter>
+
     @Query("SELECT * FROM shelters WHERE district = :district")
     suspend fun getSheltersByDistrict(district: String): List<Shelter>
 

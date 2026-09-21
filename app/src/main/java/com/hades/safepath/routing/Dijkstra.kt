@@ -8,9 +8,9 @@ import java.util.PriorityQueue
  * Standard Dijkstra shortest-path algorithm for [RoadGraph].
  *
  * Safety invariant:
- *   Edges where [Edge.isHazardous] == true or those crossing an active hazard
- *   receive a dynamic weight penalty. If the penalty is too high, they are 
- *   practically skipped.
+ *   Static GeoJSON edges with [Edge.isHazardous] == true are skipped entirely
+ *   (infinite cost). Dynamic Room hazards apply multiplicative penalties;
+ *   ROAD_BLOCK / BUILDING_COLLAPSE use [Double.POSITIVE_INFINITY].
  */
 object Dijkstra {
 
@@ -68,18 +68,15 @@ object Dijkstra {
             if (currentId == endId) break  // early exit
 
             for (edge in graph.getNeighbours(currentId)) {
+                // Static GeoJSON hazard edges are skipped entirely (infinite cost)
+                if (edge.isHazardous) continue
+
                 var penalty = 1.0
-                
-                // Static hazards
-                if (edge.isHazardous) {
-                    penalty = BASE_HAZARD_PENALTY
-                }
-                
-                // Dynamic hazards
+
+                // Dynamic hazards from Room (community / live events)
                 val destNode = graph.nodes[edge.toId]
                 if (destNode != null) {
                     for (hazard in activeHazards) {
-                        // Very rough proximity check (Haversine would be better)
                         val distToHazard = GeoUtils.distanceMeters(
                             destNode.lat, destNode.lon, hazard.latitude, hazard.longitude
                         )
@@ -88,21 +85,23 @@ object Dijkstra {
                                 "FLOOD" -> 500.0
                                 "LANDSLIDE" -> 1000.0
                                 "FIRE" -> 800.0
-                                "ROAD_BLOCK", "BUILDING_COLLAPSE" -> 10000.0 // Practically blocked
+                                "ROAD_BLOCK", "BUILDING_COLLAPSE" -> Double.POSITIVE_INFINITY
                                 else -> BASE_HAZARD_PENALTY
                             }
-                            
+
                             val severityMultiplier = when (hazard.severity) {
                                 "CRITICAL", "IMMINENT" -> 2.0
                                 "HIGH", "ALERT" -> 1.5
                                 "MODERATE" -> 1.0
                                 else -> 0.5
                             }
-                            
+
                             penalty += (typePenalty * severityMultiplier)
                         }
                     }
                 }
+
+                if (!penalty.isFinite()) continue
 
                 val neighbourId = edge.toId
                 if (neighbourId in visited) continue

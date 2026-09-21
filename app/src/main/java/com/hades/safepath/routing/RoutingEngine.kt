@@ -16,6 +16,9 @@ import kotlinx.coroutines.withContext
  * Requires [initialise] to be called once before any route calculations.
  * All operations run on [Dispatchers.IO] and produce zero outbound network calls.
  *
+ * Hazardous GeoJSON edges are assigned infinite cost (skipped) by Dijkstra;
+ * dynamic Room hazards receive multiplicative penalties.
+ *
  * @param context Android context for asset loading.
  * @param db      SafePath Room database for shelter queries.
  */
@@ -52,19 +55,15 @@ class RoutingEngine(
         Log.d(TAG, "Routing engine ready: ${graph.nodes.size} nodes")
     }
 
+    fun isInitialised(): Boolean = ::graph.isInitialized
+
     // -------------------------------------------------------------------------
     // Route calculation
     // -------------------------------------------------------------------------
 
     /**
      * Calculates the safest evacuation route from the user's position to the
-     * nearest shelter, avoiding all hazardous edges.
-     *
-     * @param userLat     User's current latitude.
-     * @param userLon     User's current longitude.
-     * @param disasterType The active disaster type (used for shelter selection in future).
-     * @return Ordered list of [RouteNode]s from user position to shelter,
-     *         or an empty list if no safe path exists.
+     * nearest verified shelter, avoiding all hazardous edges.
      */
     suspend fun calculateEvacuationRoute(
         userLat: Double,
@@ -74,14 +73,34 @@ class RoutingEngine(
         check(::graph.isInitialized) { "RoutingEngine not initialised — call initialise() first" }
 
         val shelter = findNearestShelter(userLat, userLon)
-        Log.d(TAG, "Routing to shelter: ${shelter.name} (${shelter.lat}, ${shelter.lon})")
+        Log.d(TAG, "Routing to nearest shelter: ${shelter.name} (disaster=$disasterType)")
+        pathToShelter(userLat, userLon, shelter)
+    }
 
+    /**
+     * Calculates a hazard-aware route from the user to a specific shelter.
+     */
+    suspend fun calculateRouteToShelter(
+        userLat: Double,
+        userLon: Double,
+        shelter: Shelter
+    ): List<RouteNode> = withContext(Dispatchers.IO) {
+        check(::graph.isInitialized) { "RoutingEngine not initialised — call initialise() first" }
+        Log.d(TAG, "Routing to selected shelter: ${shelter.name}")
+        pathToShelter(userLat, userLon, shelter)
+    }
+
+    private suspend fun pathToShelter(
+        userLat: Double,
+        userLon: Double,
+        shelter: Shelter
+    ): List<RouteNode> {
         val startId = graph.findNearestNodeId(userLat, userLon)
         val endId = graph.findNearestNodeId(shelter.lat, shelter.lon)
 
         if (startId == -1L || endId == -1L) {
             Log.w(TAG, "Graph is empty — cannot compute route")
-            return@withContext emptyList()
+            return emptyList()
         }
 
         val activeHazards = hazardRepository.getActiveHazards(System.currentTimeMillis())
@@ -91,7 +110,7 @@ class RoutingEngine(
             Log.w(TAG, "No safe path found from ($userLat,$userLon) to shelter ${shelter.name}")
         }
 
-        path.map { node -> RouteNode(nodeId = node.id, lat = node.lat, lon = node.lon) }
+        return path.map { node -> RouteNode(nodeId = node.id, lat = node.lat, lon = node.lon) }
     }
 
     // -------------------------------------------------------------------------
@@ -108,7 +127,9 @@ class RoutingEngine(
      */
     suspend fun findNearestShelter(userLat: Double, userLon: Double): Shelter =
         withContext(Dispatchers.IO) {
-            val shelters = shelterRepository.getAllShelters()
+            val shelters = shelterRepository.getAllActiveShelters().ifEmpty {
+                shelterRepository.getAllShelters()
+            }
             check(shelters.isNotEmpty()) {
                 "No shelters in database — ensure DB seed ran on first launch"
             }

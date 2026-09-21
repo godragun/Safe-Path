@@ -150,7 +150,7 @@
 
     <fragment
         android:id="@+id/evacuationMapFragment"
-        android:name="com.hades.safepath.ui.map.EvacuationMapFragment">
+        android:name="com.hades.safepath.ui.map.offline.OfflineMapFragment">
         <action
             android:id="@+id/action_evacuationMap_to_immediateActions"
             app:destination="@id/immediateActionsFragment" />
