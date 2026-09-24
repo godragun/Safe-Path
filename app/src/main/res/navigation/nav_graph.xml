@@ -131,6 +131,52 @@
         <action
             android:id="@+id/action_home_to_aiQa"
             app:destination="@id/aiQaFragment" />
+        <action
+            android:id="@+id/action_home_to_nearbyNodes"
+            app:destination="@id/nearbyCameraNodesFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nearbyCameraNodesFragment"
+        android:name="com.hades.safepath.ui.camera.NearbyCameraNodesFragment"
+        android:label="@string/nearby_nodes_title">
+        <action
+            android:id="@+id/action_nearbyNodes_to_camera"
+            app:destination="@id/safePathCameraFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/safePathCameraFragment"
+        android:name="com.hades.safepath.ui.camera.SafePathCameraFragment"
+        android:label="@string/safepath_camera_title">
+        <argument
+            android:name="nodeId"
+            app:argType="string"
+            android:defaultValue="SP-CAM-001" />
+        <argument
+            android:name="deviceName"
+            app:argType="string"
+            android:defaultValue="SafePath-CAM-001" />
+        <argument
+            android:name="wifiSsid"
+            app:argType="string"
+            android:defaultValue="SafePath-CAM-001" />
+        <argument
+            android:name="wifiIp"
+            app:argType="string"
+            android:defaultValue="192.168.4.1" />
+        <argument
+            android:name="wifiPassword"
+            app:argType="string"
+            android:defaultValue="SafePath123" />
+        <argument
+            android:name="rssi"
+            app:argType="integer"
+            android:defaultValue="-70" />
+        <argument
+            android:name="bluetoothAddress"
+            app:argType="string"
+            android:defaultValue="" />
     </fragment>
 
     <fragment

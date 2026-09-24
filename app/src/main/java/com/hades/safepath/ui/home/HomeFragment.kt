@@ -92,6 +92,10 @@ class HomeFragment : Fragment() {
             findNavController().navigate(R.id.action_home_to_aiQa)
         }
 
+        binding.cardNearbyNodes.setOnClickListener {
+            findNavController().navigate(R.id.action_home_to_nearbyNodes)
+        }
+
         binding.btnFamilyCircleAction.setOnClickListener {
             lifecycleScope.launch {
                 val serverVerified = viewModel.isVerifiedOnServer()
