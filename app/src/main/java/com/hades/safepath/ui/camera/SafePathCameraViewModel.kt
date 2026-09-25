@@ -38,7 +38,15 @@ class SafePathCameraViewModel @Inject constructor(
         viewModelScope.launch { repository.captureImage() }
     }
 
+    fun captureBlocked(message: String) = repository.noteCaptureBlocked(message)
+
     fun openWifiSettings() = repository.openWifiSettings()
+
+    fun openLocationSettings() = repository.openLocationSettings()
+
+    fun useJoinedWifi() {
+        viewModelScope.launch { repository.useJoinedWifi() }
+    }
 
     fun disconnect() = repository.disconnect()
 }

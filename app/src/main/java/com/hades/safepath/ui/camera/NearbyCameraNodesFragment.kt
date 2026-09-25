@@ -162,6 +162,8 @@ class NearbyCameraNodesFragment : Fragment() {
             list += Manifest.permission.ACCESS_FINE_LOCATION
             list += Manifest.permission.ACCESS_COARSE_LOCATION
         }
+        // Wi-Fi picker cannot see the ESP32 hotspot unless location (or nearby Wi-Fi) is granted.
+        list += Manifest.permission.ACCESS_FINE_LOCATION
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             list += Manifest.permission.NEARBY_WIFI_DEVICES
         }

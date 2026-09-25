@@ -86,8 +86,11 @@ class NodeDashboardFragment : Fragment() {
 
         binding.tvLastUpdated.text = viewModel.formatLastUpdated(ui.updatedAtMs)
 
+        val shot = ui.cameraBitmap
         val url = ui.cameraUrl
-        if (!url.isNullOrBlank()) {
+        if (shot != null && !shot.isRecycled) {
+            binding.imgNodeCamera.setImageBitmap(shot)
+        } else if (!url.isNullOrBlank()) {
             Glide.with(this)
                 .load(url)
                 .placeholder(R.drawable.ic_image)

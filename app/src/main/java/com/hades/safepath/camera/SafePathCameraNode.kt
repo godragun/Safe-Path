@@ -4,7 +4,7 @@ import android.bluetooth.BluetoothDevice
 
 /**
  * Nearby SafePath disaster observation camera node discovered over BLE.
- * JPEG frames are never transferred over Bluetooth — only via local Wi‑Fi HTTP.
+ * JPEG frames travel over Classic Bluetooth Serial, not over BLE.
  */
 data class SafePathCameraNode(
     val nodeId: String,
@@ -42,7 +42,7 @@ data class SafePathCameraNode(
 
     companion object {
         const val DEFAULT_WIFI_IP = "192.168.4.1"
-        const val DEFAULT_WIFI_PASSWORD = "SafePath123"
+        const val DEFAULT_WIFI_PASSWORD = ""
         const val NODE_TYPE_CAMERA = "CAMERA"
         const val NODE_TYPE_DISASTER = "DISASTER_NODE"
 

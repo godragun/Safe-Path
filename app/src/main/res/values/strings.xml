@@ -111,10 +111,10 @@
     <string name="nearby_nodes_home_title">Nearby SafePath Nodes</string>
     <string name="nearby_nodes_home_hint">Find disaster observation cameras over Bluetooth</string>
     <string name="nearby_nodes_title">Nearby SafePath Nodes</string>
-    <string name="nearby_nodes_subtitle">Bluetooth discovers camera nodes. Images load over local Wi‑Fi — no internet required.</string>
+    <string name="nearby_nodes_subtitle">Looks for SafePath-CAM-001 over Classic Bluetooth. Turn Location on, then tap Scan.</string>
     <string name="scan_safepath_nodes">Scan for SafePath Nodes</string>
     <string name="stop_scan_nodes">Stop Scan</string>
-    <string name="scanning_nodes">Scanning for SafePath-CAM devices…</string>
+    <string name="scanning_nodes">Scanning Classic Bluetooth for SafePath-CAM-001…</string>
     <string name="tap_scan_hint">Tap scan to find nearby disaster observation nodes.</string>
     <string name="nodes_found_count">Found %1$d node(s)</string>
     <string name="no_camera_nodes_found">No nearby SafePath camera nodes found.</string>
@@ -131,6 +131,8 @@
     <string name="camera_status_connected_online">● Connected · Online</string>
     <string name="camera_status_disconnected">○ Not connected</string>
     <string name="open_wifi_settings">Open Wi‑Fi Settings</string>
+    <string name="open_location_settings">Turn on Location</string>
+    <string name="use_joined_camera_wifi">Use connected camera Wi‑Fi</string>
     <string name="retry_camera_connect">Connect / Retry</string>
     <string name="capture_new_image">Capture New Image</string>
     <string name="refresh_camera_status">Refresh Status</string>

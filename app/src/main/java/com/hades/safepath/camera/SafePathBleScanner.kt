@@ -24,7 +24,7 @@ import javax.inject.Singleton
 
 /**
  * BLE discovery for SafePath-CAM-* disaster observation nodes.
- * Images are NEVER transferred over Bluetooth.
+ * JPEG frames are sent over Classic Bluetooth Serial, not over BLE.
  */
 @Singleton
 class SafePathBleScanner @Inject constructor(

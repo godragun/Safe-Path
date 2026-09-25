@@ -35,28 +35,44 @@ class SafePathCameraApi @Inject constructor(
     ): CameraApiResult<CameraStatusResponse> = withContext(Dispatchers.IO) {
         try {
             val url = URL("http://$ip/status")
-            val conn = open(network, url)
-            conn.requestMethod = "GET"
-            conn.connectTimeout = TIMEOUT_MS
-            conn.readTimeout = TIMEOUT_MS
-            conn.setRequestProperty("Accept", "application/json")
-            conn.connect()
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                conn.disconnect()
-                return@withContext CameraApiResult.Err("Camera node is unavailable. (HTTP $code)")
+            val first = getText(network, url)
+            if (first is CameraApiResult.Ok) return@withContext CameraApiResult.Ok(parseStatus(first.value))
+            val info = getText(network, URL("http://$ip/info"))
+            if (info is CameraApiResult.Ok) return@withContext CameraApiResult.Ok(parseStatus(info.value))
+            val failed = when {
+                info is CameraApiResult.Err -> info
+                first is CameraApiResult.Err -> first
+                else -> CameraApiResult.Err("The camera Wi-Fi is up, but http://$ip did not answer.")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            conn.disconnect()
-            CameraApiResult.Ok(parseStatus(body))
+            CameraApiResult.Err(failed.message, failed.cause)
         } catch (t: java.net.SocketTimeoutException) {
             CameraApiResult.Err("The camera did not respond.", t)
         } catch (t: Throwable) {
             Log.w(TAG, "status failed", t)
-            CameraApiResult.Err(
-                "Connect to the SafePath camera Wi-Fi network.",
-                t
-            )
+            CameraApiResult.Err("The camera Wi-Fi is up, but http://$ip did not answer.", t)
+        }
+    }
+
+    private fun getText(network: Network?, url: URL): CameraApiResult<String> {
+        return try {
+            val conn = open(network, url)
+            conn.requestMethod = "GET"
+            conn.connectTimeout = TIMEOUT_MS
+            conn.readTimeout = TIMEOUT_MS
+            conn.setRequestProperty("Accept", "application/json, */*")
+            conn.connect()
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return CameraApiResult.Err("Camera node is unavailable. (HTTP $code)")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            CameraApiResult.Ok(body)
+        } catch (t: java.net.SocketTimeoutException) {
+            CameraApiResult.Err("The camera did not respond.", t)
+        } catch (t: Throwable) {
+            CameraApiResult.Err("The camera Wi-Fi is up, but ${url.path} did not answer.", t)
         }
     }
 
@@ -160,7 +176,7 @@ class SafePathCameraApi @Inject constructor(
 
     companion object {
         private const val TAG = "SafePathCameraApi"
-        private val TIMEOUT_MS = TimeUnit.SECONDS.toMillis(8).toInt()
+        private val TIMEOUT_MS = TimeUnit.SECONDS.toMillis(15).toInt()
         private val CAPTURE_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(20).toInt()
     }
 }

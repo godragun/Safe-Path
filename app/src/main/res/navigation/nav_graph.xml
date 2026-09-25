@@ -168,7 +168,7 @@
         <argument
             android:name="wifiPassword"
             app:argType="string"
-            android:defaultValue="SafePath123" />
+            android:defaultValue="" />
         <argument
             android:name="rssi"
             app:argType="integer"
