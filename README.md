@@ -21,6 +21,8 @@ SafePath is an offline-first disaster response app for **Sri Lanka**. It helps a
 
 **Repo:** https://github.com/godragun/SafePath
 
+**To see the IoT device code, go to:** [godragun/esp32-cam-in-app](https://github.com/godragun/esp32-cam-in-app)
+
 ---
 
 ## Problem statement
